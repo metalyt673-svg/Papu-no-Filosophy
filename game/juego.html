@@ -392,6 +392,29 @@
     .support-textarea{resize:vertical;min-height:100px;font-family:inherit}
     .support-select{cursor:pointer}
 
+    /* ---------- Redes / comunidad ---------- */
+    .social-row{display:flex;gap:8px;margin-top:12px}
+    .social-link{
+      flex:1;
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      gap:6px;
+      padding:9px 10px;
+      border-radius:12px;
+      border:1px solid rgba(148,163,184,.22);
+      background:rgba(2,8,20,.40);
+      color:var(--text);
+      font-size:13px;
+      font-weight:700;
+      text-decoration:none;
+      transition:transform .15s ease,border-color .15s ease,background .15s ease;
+    }
+    .social-link:hover{transform:translateY(-1px)}
+    .social-link.ig:hover{border-color:rgba(236,72,153,.7);background:rgba(236,72,153,.14)}
+    .social-link.dc:hover{border-color:rgba(99,102,241,.8);background:rgba(88,101,242,.18)}
+    .social-title{margin:14px 0 0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#9db0cc}
+
     /* ---------- Configuración / música ---------- */
     .settings-btn{
       display:inline-flex;
@@ -2127,6 +2150,10 @@
         <button id="menu-patchnotes" class="menu-btn patchnotes-btn">📝 Notas de parche</button>
         <button id="menu-support" class="menu-btn support-btn">💬 Soporte / Sugerencias</button>
         <button id="menu-settings" class="menu-btn settings-btn">⚙️ Configuración (música)</button>
+        <div class="social-row">
+          <a class="social-link ig" href="https://www.instagram.com/papu.no.filosophy" target="_blank" rel="noopener noreferrer">📸 Instagram</a>
+          <a class="social-link dc" href="https://discord.gg/W7cV4qRZpJ" target="_blank" rel="noopener noreferrer">🎧 Discord</a>
+        </div>
         <div style="margin-top:12px">
         </div>
       </div>
@@ -2193,6 +2220,12 @@
       <button id="support-close" class="glossary-detail-close" title="Cerrar">✕</button>
       <h3>💬 Soporte / Sugerencias</h3>
       <p class="small">¿Te gustaría que bufeara, nerfeara, ajustara o añadiera algo? Cuéntamelo aquí, me llegará directamente y lo revisaré para el próximo parche.</p>
+
+      <div class="social-title">También puedes encontrarme en</div>
+      <div class="social-row">
+        <a class="social-link ig" href="https://www.instagram.com/papu.no.filosophy" target="_blank" rel="noopener noreferrer">📸 Instagram</a>
+        <a class="social-link dc" href="https://discord.gg/W7cV4qRZpJ" target="_blank" rel="noopener noreferrer">🎧 Discord</a>
+        </div>
 
       <form id="support-form" action="https://formspree.io/f/xjykorbp" method="POST">
         <input type="hidden" name="_subject" value="Nueva sugerencia — Batalla Mejorada">

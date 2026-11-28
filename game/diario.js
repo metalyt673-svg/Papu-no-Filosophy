@@ -345,6 +345,7 @@
      «Más modos» (interfaz.js) lo recoge solo y lo muestra como una tarjeta;
      si «Más modos» está desactivado, aparece directamente en el menú.
      ========================================================= */
+  const COVERS = ['personajes/diario.JPG', 'personajes/diario.jpg', 'personajes/diario.png'];   // se prueba en orden; si ninguna existe sale el icono 📔
   function addMenuButton() {
     if (byId('menu-diario')) return true;
     const layout = document.querySelector('#main-menu .menu-layout');
@@ -353,10 +354,19 @@
     btn.id = 'menu-diario';
     btn.className = 'story-poster-panel dia-poster-panel';
     btn.innerHTML =
-      '<div class="story-poster-frame"><div class="dia-poster-icon">📔</div></div>' +
+      '<div class="story-poster-frame"><img src="' + COVERS[0] + '" alt="Diario"></div>' +
       '<span class="story-poster-title">📔 Diario</span>' +
       '<span class="story-poster-subtitle">Tu progreso y copia de seguridad</span>' +
       '<span class="story-poster-cta">▶ Abrir</span>';
+    const im = btn.querySelector('img');
+    let ci = 0;
+    im.addEventListener('error', () => {
+      if (++ci < COVERS.length) { im.src = COVERS[ci]; return; }
+      const fb = document.createElement('div');
+      fb.className = 'dia-poster-icon';
+      fb.textContent = '📔';
+      im.replaceWith(fb);
+    });
     btn.addEventListener('click', open);
     layout.appendChild(btn);
     return true;

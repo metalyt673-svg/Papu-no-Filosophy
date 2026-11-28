@@ -33,7 +33,7 @@
   }
 
   const KEY = 'teambuilder-v1';
-  const COVER = 'personajes/teambuilder.jpg';
+  const COVERS = ['personajes/teambuilder.PNG', 'personajes/teambuilder.png', 'personajes/teambuilder.jpg'];   // se prueba en orden; si ninguna existe sale el icono 🧩
   const SIZE = 3;
   const NAME_MAX = 22;
   const POWER_CAP = 60;            // las habilidades con poder absurdo (bromas) no distorsionan la nota
@@ -1422,17 +1422,19 @@
     btn.id = 'menu-teambuilder';
     btn.className = 'story-poster-panel co-poster-panel tb-poster';
     btn.innerHTML = `
-      <div class="story-poster-frame"><img src="${esc(COVER)}" alt="Team Builder"></div>
+      <div class="story-poster-frame"><img src="${esc(COVERS[0])}" alt="Team Builder"></div>
       <span class="story-poster-title">🧩 Team Builder</span>
       <span class="story-poster-subtitle">Monta tu equipo de 3 y exporta la imagen</span>
       <span class="story-poster-cta">▶ Abrir</span>`;
     const im = btn.querySelector('img');
+    let ci = 0;
     im.addEventListener('error', () => {
+      if (++ci < COVERS.length) { im.src = COVERS[ci]; return; }
       const fb = document.createElement('div');
       fb.style.cssText = 'font-size:64px;display:flex;align-items:center;justify-content:center;height:100%';
       fb.textContent = '🧩';
       im.replaceWith(fb);
-    }, { once: true });
+    });
     (col || layout).appendChild(btn);
     btn.addEventListener('click', openScreen);
   }

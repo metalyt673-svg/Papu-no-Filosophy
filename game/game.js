@@ -1237,9 +1237,12 @@ function updateArena(){
             e.type === 'freeze' ? '❄️' :
             e.type === 'charm' ? '💕' :
             e.type === 'fear' ? '😨' :
-            e.type === 'slow' ? '🐌' : '⚠️';
+            e.type === 'slow' ? '🐌' :
+            e.type === 'confuse' ? '🌀' :
+            e.type === 'rage' ? '🤬' : '⚠️';
 
-          const value = e.type === 'slow' ? `-${Math.round(e.value)}% ` : '';
+          const value = e.type === 'slow' ? `-${Math.round(e.value)}% `
+                      : e.type === 'confuse' ? `${Math.round(getConfuseChance(e) * 100)}% ` : '';
           return `${icon} ${value}${e.type}(${e.remaining})`;
         }).join(' ')}`
       : '';
@@ -1487,6 +1490,16 @@ function getNormalMoveTargets(playerKey, actor, move){
     return [target];
   }
 
+  // Rabioso: todo el ataque va contra quien lo enfureció (activo o no).
+  if(hasControlEffect(actor, 'rage')){
+    const src = getRageSource(actor);
+    if(src && getKeyOfTarget(src) === enemyKey){
+      log(`🤬 ${actor.name} está rabioso y ${move.name} va directo contra ${src.name}.`);
+      return [src];
+    }
+    log(`🤬 ${actor.name} está rabioso, pero quien lo enfureció ya no está en combate.`);
+  }
+
   if(move.aoe){
     // Personajes REALES vivos del equipo enemigo (no copias), para que el daño y los estados se apliquen de verdad.
     return getAliveChars(enemyKey);
@@ -1621,6 +1634,8 @@ async function resolveMove(playerKey, moveId){
           e.type === 'charm' ||
           e.type === 'fear' ||
           e.type === 'slow' ||
+          e.type === 'confuse' ||
+          e.type === 'rage' ||
           e.type === 'healReduction' ||
           e.type === 'accuracyDown' ||
           e.type === 'purgeBuffs' ||
@@ -2199,6 +2214,8 @@ function getStatusLabel(status){
     charm: '💕 embelesado',
     fear: '😨 miedo',
     slow: '🐌 ralentizado',
+    confuse: '🌀 confundido',
+    rage: '🤬 rabioso',
     stun: '😵 aturdido'
   };
   return labels[status] || `☠️ ${status}`;
@@ -2211,6 +2228,30 @@ function getControlEffect(target, type){
 
 function hasControlEffect(target, type){
   return !!getControlEffect(target, type);
+}
+
+/* ---------- 🌀 Confundido ----------
+   effect: { type:'confuse', chance:0.4, convert:0.5, duration:2, prob:1 }
+     chance  -> probabilidad (0–1, o 0–100) de que CADA golpe del confundido se «descontrole».
+     convert -> parte del daño de ese golpe que se convierte en curación para su objetivo (0.5 = 50%).
+     prob    -> probabilidad de aplicar el estado (como en el resto de controles). */
+function normalizeConfuseValue(v, fallback){
+  const n = Number(v);
+  if(v == null || !Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(1, n > 1 ? n / 100 : n));
+}
+function getConfuseChance(e){ return normalizeConfuseValue(e && e.chance, 0.5); }
+function getConfuseConvert(e){ return normalizeConfuseValue(e && e.convert, 0.5); }
+
+/* ---------- 🤬 Rabioso ----------
+   effect: { type:'rage', duration:2, prob:1 }
+   El afectado solo puede dirigir sus ataques contra quien le puso el estado,
+   aunque ese personaje esté en el banquillo. Los ataques de área también se
+   concentran en él. Si quien lo aplicó ha caído, ataca con normalidad. */
+function getRageSource(actor){
+  const e = getControlEffect(actor, 'rage');
+  const src = e && e.source;
+  return (src && src.hp > 0 && getKeyOfTarget(src)) ? src : null;
 }
 
 function getSlowPercent(target){
@@ -2235,7 +2276,7 @@ function upsertControlEffect(actor, target, effect){
   const type = effect.type;
   const duration = Math.max(1, Number(effect.duration) || 1);
 
-  if(!['freeze', 'charm', 'fear', 'slow'].includes(type)) return false;
+  if(!['freeze', 'charm', 'fear', 'slow', 'confuse', 'rage'].includes(type)) return false;
 
   const existing = target.controlEffects.find(e => e.type === type);
 
@@ -2259,6 +2300,36 @@ function upsertControlEffect(actor, target, effect){
         remaining: duration
       });
       log(`${actor.name} ralentizó a ${target.name}: -${value}% SPD durante ${duration} turno(s).`);
+    }
+
+    return true;
+  }
+
+  if(type === 'rage'){
+    // Guarda quién lo aplicó (el personaje real, esté o no activo): será el único objetivo de sus ataques.
+    if(existing){
+      existing.source = actor;
+      existing.remaining = Math.max(existing.remaining, duration);
+      log(`🤬 ${actor.name} refrescó la Rabia de ${target.name}: solo atacará a ${actor.name} durante ${existing.remaining} turno(s).`);
+    }else{
+      target.controlEffects.push({ type: 'rage', source: actor, remaining: duration });
+      log(`🤬 ${actor.name} enfureció a ${target.name}: solo atacará a ${actor.name} durante ${duration} turno(s).`);
+    }
+    return true;
+  }
+
+  if(type === 'confuse'){
+    const chance = normalizeConfuseValue(effect.chance ?? effect.value, 0.5);
+    const convert = normalizeConfuseValue(effect.convert, 0.5);
+
+    if(existing){
+      existing.chance = Math.max(existing.chance ?? 0.5, chance);
+      existing.convert = Math.max(existing.convert ?? 0.5, convert);
+      existing.remaining = Math.max(existing.remaining, duration);
+      log(`${actor.name} refrescó Confusión en ${target.name} (${Math.round(existing.chance * 100)}%) durante ${existing.remaining} turno(s).`);
+    }else{
+      target.controlEffects.push({ type: 'confuse', chance, convert, remaining: duration });
+      log(`🌀 ${actor.name} confundió a ${target.name} durante ${duration} turno(s): ${Math.round(chance * 100)}% de que parte de su daño cure al objetivo.`);
     }
 
     return true;
@@ -2344,7 +2415,7 @@ function applyStatusEffect(actor, target, effect){
     return;
   }
 
-  if(['freeze', 'charm', 'fear', 'slow'].includes(effect.type)){
+  if(['freeze', 'charm', 'fear', 'slow', 'confuse', 'rage'].includes(effect.type)){
     applyControlEffect(actor, target, effect);
     return;
   }
@@ -2551,6 +2622,15 @@ function applyDamage(actor, target, move){
   const variance = 0.85 + gameRandom()*0.3;
   damage = Math.max(0, Math.round(damage * variance));
 
+  // 🌀 CONFUNDIDO: con cierta probabilidad, parte del daño (tras escudo y varianza)
+  // no se inflige: se convierte en curación para el objetivo.
+  let confuseHeal = 0;
+  const confuse = getControlEffect(actor, 'confuse');
+  if(confuse && damage > 0 && gameRandom() < getConfuseChance(confuse)){
+    confuseHeal = Math.min(damage, Math.round(damage * getConfuseConvert(confuse)));
+    damage -= confuseHeal;
+  }
+
   const hpBefore = target.hp;
   target.hp = Math.max(0, target.hp - damage);
   const hpDamage = Math.max(0, hpBefore - target.hp);
@@ -2568,6 +2648,18 @@ function applyDamage(actor, target, move){
     log(`⚡ ¡Golpe CRÍTICO! ${actor.name} usó ${move.name} y causó ${hpDamage} a ${target.name}.`);
   } else {
     log(`${actor.name} usó ${move.name} y causó ${hpDamage} a ${target.name}.`);
+  }
+
+  if(confuseHeal > 0){
+    if(target.hp > 0){
+      const reduction = getHealReductionPercent(target);
+      const amount = Math.max(0, Math.round(confuseHeal * (1 - reduction / 100)));
+      const healed = Math.min(target.maxHp - target.hp, amount);
+      target.hp += healed;
+      log(`🌀 ${actor.name} está confundido: ${confuseHeal} de su daño se convierte en curación y ${target.name} recupera ${healed} HP${reduction > 0 ? ` (curación reducida ${reduction}%)` : ''}.`);
+    }else{
+      log(`🌀 ${actor.name} está confundido: parte de su daño se desvaneció.`);
+    }
   }
 
   // El robo de vida usa únicamente el daño que realmente quitó HP.
@@ -2892,6 +2984,8 @@ function aiEffectBonus(actor, target, move){
     if(e.type === 'freeze') score += 48;
     if(e.type === 'charm') score += 35;
     if(e.type === 'fear') score += 27;
+    if(e.type === 'confuse') score += 30;
+    if(e.type === 'rage') score += 32;
     if(e.type === 'slow') score += 16;
 
     if(e.type === 'damageOverTime'){
@@ -3259,6 +3353,8 @@ async function aiExecuteAction(action){
           e.type === 'charm' ||
           e.type === 'fear' ||
           e.type === 'slow' ||
+          e.type === 'confuse' ||
+          e.type === 'rage' ||
           e.type === 'healReduction' ||
           e.type === 'accuracyDown' ||
           e.type === 'purgeBuffs' ||

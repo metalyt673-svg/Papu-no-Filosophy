@@ -4153,7 +4153,7 @@ const CHARACTERS = [
   id: 'negro',
   name: 'Negro',
   img: 'personajes/negro.png',
-  classes: ['sanador', 'soporte', 'control'],
+  classes: ['sanador', 'soporte'],
   hp: 128,
   atk: 22,
   def: 18,
@@ -5646,16 +5646,17 @@ const CHARACTERS = [
   ]
 },
 
+
 {
   id: 'papudo',
   name: 'Papudo',
   img: 'personajes/papudo.jpg',
   classes: ['defensor', 'control'],
 
-  hp: 121,
-  atk: 28,
-  def: 16,
-  spd: 17,
+  hp: 150,
+  atk: 18,
+  def: 24,
+  spd: 16,
 
   moves: [
     {
@@ -5663,56 +5664,42 @@ const CHARACTERS = [
       name: 'Ondas De Papada',
       power: 18,
       acc: 0.97,
-      desc: 'Papudo utiliza su papada para crear unas ondas que destabilizan a su oponente por su movimiento y volúmen.',
+      desc: 'Papudo utiliza su papada para crear unas ondas que desestabilizan a su oponente por su movimiento y volumen.',
       baseCooldown: 0,
       type: 'attack',
       aoe: true,
-      effect: null
+      effects: null
     },
 
     {
       id: 'papudo2',
       name: 'El Poder De Las Palabras',
-      power: 25,
+      power: 0,
       acc: 0.94,
-      desc: 'Papudo comienza su lección de filosofía, enviando una ráfaga de palabras que agotan mentalmente al enemigo y reducen su ATK.',
+      desc: 'Papudo comienza su lección de filosofía y provoca a un enemigo mientras que él recibe escudo.',
       baseCooldown: 3,
       type: 'attack',
       effects: [
-        {
-          type: 'debuff',
-          stat: 'atk',
-          value: 9,
-          duration: 3,
-          prob: 1.0
-        },
-        {
-          type: 'slow',
-          value: 10,
-          duration: 2,
-          prob: 1.0
-        }
+        { type: 'rage', duration: 2, prob: 0.9 },
+        { type: 'shield', value: 20 }
       ]
     },
 
     {
       id: 'papudo3',
-      name: 'Inmolación',
-      power: 0,
-      acc: 1.0,
-      desc: 'Papudo reflexiona sobre sus propias inseguridades y arde en rabia, aumentando temporalmente su ATK y DEF (usable an aliados).',
+      name: 'Inmolar',
+      power: 24,
+      acc: 0.98,
+      desc: 'El cuerpo de Papudo empieza a arder y se arroja contra su oponente antes de explotar, haciéndole gran daño y reduciendo su ATK.',
       baseCooldown: 4,
-      type: 'support',
+      type: 'attack',
       effects: [
         {
-          type: 'tempAtk',
-          value: 8,
-          duration: 3
-        },
-        {
-          type: 'tempDef',
-          value: 8,
-          duration: 3
+          type: 'debuff',
+          stat: 'atk',
+          value: 6,
+          duration: 2,
+          prob: 0.94
         }
       ]
     },
@@ -5720,26 +5707,19 @@ const CHARACTERS = [
     {
       id: 'papudo4',
       name: 'TÉCNICA DEFINITIVA: El Inconsciente Irónico',
-      power: 30,
-      acc: 0.90,
-      desc: 'Papudo envía al oponente a un espacio cerrado con sus pensamientos inconscientes de fracaso, debilitándolo su DEF y ATK.',
+      power: 20,
+      acc: 0.92,
+      desc: 'Papudo envía a todo el equipo enemigo a un espacio cerrado con sus pensamientos inconscientes de fracaso. Vuelven con reducción de precisión y rabia.',
       baseCooldown: 7,
       type: 'attack',
+      aoe: true,
       effects: [
         {
-          type: 'debuff',
-          stat: 'def',
-          value: 7,
-          duration: 3,
-          prob: 1.0
+          type: 'accuracyDown',
+          value: 10,
+          duration: 2
         },
-        {
-          type: 'debuff',
-          stat: 'atk',
-          value: 8,
-          duration: 3,
-          prob: 1.0
-        }
+        { type: 'rage', duration: 2, prob: 0.97 }
       ]
     }
   ]
@@ -5751,10 +5731,10 @@ const CHARACTERS = [
   img: 'personajes/butifarra.jpg',
   classes: ['atacante', 'debilitador'],
 
-  hp: 118,
-  atk: 30,
-  def: 14,
-  spd: 21,
+  hp: 115,
+  atk: 24,
+  def: 18,
+  spd: 20,
 
   moves: [
     {
@@ -5770,46 +5750,34 @@ const CHARACTERS = [
 
     {
       id: 'butifarra2',
-      name: 'Rayo Del Buti',
+      name: 'Rayo Butifarra',
       power: 25,
       acc: 0.94,
-      desc: 'Marionite lanza un gran rayo de butifarras a su oponente, absorbiendo parte de su energía y reduciendo su ATK temporalmente.',
+      desc: 'Marionite lanza un gran rayo de butifarras a su oponente y tiene probabilidad de confundirlo, haciendo que su daño pueda curar a sus enemigos por 2 turnos.',
       baseCooldown: 3,
       type: 'attack',
-      effects: [
-        {
-          type: 'debuff',
-          stat: 'atk',
-          value: 8,
-          duration: 3,
-          prob: 1.0
-        },
-        {
-          type: 'slow',
-          value: 10,
-          duration: 2,
-          prob: 1.0
-        }
-      ]
+      effect: { type: 'confuse', chance: 0.9, convert: 0.5, duration: 2, prob: 0.6 }
     },
 
     {
       id: 'butifarra3',
-      name: '¡Solo Un Trago!',
-      power: 0,
-      acc: 1.0,
-      desc: 'Marionite se toma un rápido descanso para beberse una Monster, aumentando temporalmente su DEF y SPD (usable en aliados).',
-      baseCooldown: 4,
-      type: 'support',
+      name: 'Vomito De Monster',
+      power: 24,
+      acc: 0.97,
+      desc: 'Marionite se bebe una Monster y la escupe contra su oponente, envenenandolo mientras él gana SPD.',
+      baseCooldown: 5,
+      type: 'attack',
       effects: [
         {
-          type: 'tempDef',
-          value: 9,
-          duration: 3
+          type: 'damageOverTime',
+          status: 'poison',
+          value: 6,
+          duration: 2,
+          prob: 0.95
         },
         {
           type: 'tempSpd',
-          value: 4,
+          value: 5,
           duration: 3
         }
       ]
@@ -5818,26 +5786,19 @@ const CHARACTERS = [
     {
       id: 'butifarra4',
       name: 'TÉCNICA DEFINITIVA: ¡¡BUTIMONSTRUO!!',
-      power: 30,
-      acc: 0.90,
-      desc: 'Marionite adquiere su forma superior mezclando sus butifarras con Monster, lanzando un golpe directo al oponente que reduce su DEF y lo ralentiza temporalmente.',
+      power: 28,
+      acc: 0.95,
+      desc: 'Marionite adquiere su forma superior mezclando sus butifarras con Monster, lanzando un golpe directo al oponente que reduce su ATK.',
       baseCooldown: 7,
       type: 'attack',
-      effects: [
+      effect: 
         {
           type: 'debuff',
-          stat: 'def',
-          value: 9,
+          stat: 'atk',
+          value: 6,
           duration: 3,
-          prob: 1.0
-        },
-        {
-          type: 'slow',
-          value: 10,
-          duration: 3,
-          prob: 1.0
+          prob: 0.97
         }
-      ]
     }
   ]
 },
@@ -5848,85 +5809,68 @@ const CHARACTERS = [
   img: 'personajes/dopiko.jpg',
   classes: ['atacante'],
 
-  hp: 135,
-  atk: 30,
-  def: 18,
-  spd: 16,
+  hp: 130,
+  atk: 28,
+  def: 15,
+  spd: 14,
+
+  passive: { type: 'lastStand', name: 'Burro Monstruoso', desc: 'La primera vez que su vida baja del 25%: gana +8 ATK durante 3 turnos.', threshold: 0.25, atk: { value: 8, duration: 3 } },
 
   moves: [
     {
       id: 'dopiko1',
-      name: 'Cabezazo De Burro',
+      name: 'Mordisco del Burro',
       power: 21,
       acc: 0.96,
-      desc: 'Dopiko embiste al oponente con brutalidad, aprovechando la fuerza de un burro enfurecido.',
+      desc: 'Dopiko muerde con ferocidad a su oponente, aplicandole un sangrado ligero.',
       baseCooldown: 0,
+      type: 'attack',
+      effect: {
+          type: 'damageOverTime',
+          status: 'bleed',
+          value: 3,
+          duration: 2,
+          prob: 0.98
+        }
+    },
+
+    {
+      id: 'dopiko2',
+      name: 'Embestida Desatinada',
+      power: 32,
+      acc: 0.48,
+      desc: 'Dopiko se tira contra su oponente sin pensarlo dos veces, dandole poca probabilidad de acertar a cambio de un inmenso daño.',
+      baseCooldown: 3,
       type: 'attack',
       effect: null
     },
 
     {
-      id: 'dopiko2',
-      name: 'Mordisco Salvaje',
-      power: 24,
-      acc: 0.94,
-      desc: 'Dopiko muerde a su oponente con ferocidad, hiriéndole y reduciendo temporalmente su ATK.',
-      baseCooldown: 3,
-      type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'atk',
-        value: 9,
-        duration: 3,
-        prob: 1.0
-      }
-    },
-
-    {
       id: 'dopiko3',
-      name: 'Sed De Sangre',
-      power: 0,
-      acc: 1.0,
-      desc: 'Dopiko entra en un estado de furia y locura animalística, aumentando temporalmente su ATK y DEF (usable en aliados).',
-      baseCooldown: 4,
-      type: 'support',
-      effects: [
-        {
-          type: 'tempAtk',
-          value: 12,
-          duration: 3
-        },
-        {
-          type: 'tempDef',
-          value: 8,
-          duration: 3
-        }
-      ]
+      name: 'Pinchazo En Los Ojos',
+      power: 25,
+      acc: 0.94,
+      desc: 'Dopiko pincha a su oponente en los ojos e ignora escudo.',
+      baseCooldown: 5,
+      type: 'attack',
+      effect: { type: 'ignoreShield' }
     },
 
     {
       id: 'dopiko4',
       name: 'TÉCNICA DEFINITIVA: El Destroza Cráneos',
       power: 30,
-      acc: 0.89,
-      desc: 'Dopiko canaliza toda su fuerza en un ataque a mano abierta capaz de dejar desconcertado a su oponente, o en el peor de los casos...',
+      acc: 0.9,
+      desc: 'Dopiko canaliza toda su fuerza en un ataque a mano abierta capaz de abrir el cráneo de su oponente.',
       baseCooldown: 7,
       type: 'attack',
-      effects: [
-        {
-          type: 'debuff',
-          stat: 'def',
-          value: 7,
+      effect: {
+          type: 'damageOverTime',
+          status: 'bleed',
+          value: 5,
           duration: 3,
-          prob: 1.0
-        },
-        {
-          type: 'slow',
-          value: 8,
-          duration: 2,
-          prob: 1.0
+          prob: 0.95
         }
-      ]
     }
   ]
 },
@@ -5938,8 +5882,8 @@ const CHARACTERS = [
   classes: ['atacante'],
 
   hp: 125,
-  atk: 26,
-  def: 20,
+  atk: 25,
+  def: 19,
   spd: 19,
 
   moves: [
@@ -6041,9 +5985,9 @@ const CHARACTERS = [
   passive: {
     type: 'endTurnRecover',
     name: '¡Ayúdame, Claude!',
-    desc: 'Cada vez que terminas el turno con Lukraz activo, Claude le proporciona 5 de vida y 5 de escudo.',
+    desc: 'Cada vez que terminas el turno con Lukraz activo, Claude le proporciona 5 de vida y 3 de escudo.',
     heal: 5,
-    shield: 5,
+    shield: 3,
     max: 40
   },
 
@@ -6942,7 +6886,7 @@ const CHARACTERS = [
   img: 'personajes/owari.jpg',
   classes: ['atacante', 'defensor', 'soporte'],
   hp: 155,
-  atk: 26,
+  atk: 22,
   def: 24,
   spd: 11,
 
