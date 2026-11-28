@@ -271,7 +271,7 @@
       const mp = window.MULTIJUGADOR && window.MULTIJUGADOR.MP;
       if(mp && mp.active){
         return { kind:'mp', net:true, conn:mp.conn, my:mp.role, opp:opposite(mp.role),
-                 sides:[mp.role], aiSide:null };
+                 sides: mp.spectator ? [] : [mp.role], aiSide:null };
       }
       const co = window.COOP && window.COOP.CO;
       if(co && co.active){

@@ -1017,6 +1017,16 @@
   /* Gancho que usa game.js al morir el personaje activo por un DoT al empezar su turno. */
   W.COOP_HOOK = {
     active: false,
+    /* Para prevision.js: índice del jefe que recibiría ahora un ataque a un objetivo
+       (el marcado con 🎯, o su hermano si la Guardia Gemela lo desvía). Sin efectos ni logs. */
+    previewBoss() {
+      if (!CO.active || !CO.started) return undefined;
+      const alive = aliveBossIdx();
+      if (!alive.length) return undefined;
+      const idx = pickFocus();
+      const g = alive.find(i => i !== idx && bosses()[i].guardTurns > 0);
+      return g !== undefined ? g : idx;
+    },
     pick(p) {
       if (CO.active && CO.started && p === 'p2') return -1;     // un jefe caído por un DoT no es sustituido por su hermano: el turno se salta
       if (!CO.active || !CO.started || p !== 'p1' || typeof CO.cur !== 'number') return undefined;

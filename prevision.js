@@ -115,15 +115,24 @@
 
     if (isCharmed(actor) && move.type === 'attack') return { charmed: true, move };
 
+    // Cooperativo con jefe doble: el objetivo es el jefe marcado (🎯), no el «activo» (siempre el primero).
+    let single = getActive(enemyKey);
+    try {
+      const hook = window.COOP_HOOK;
+      if (enemyKey === 'p2' && hook && hook.active && typeof hook.previewBoss === 'function' && state.teams.p2.length > 1) {
+        const bi = hook.previewBoss();
+        if (typeof bi === 'number' && state.teams.p2[bi]) single = state.teams.p2[bi];
+      }
+    } catch (e) { /* ignorar */ }
     const targets = move.aoe ? getAliveChars(enemyKey)
-                             : [getActive(enemyKey)].filter(t => t && t.hp > 0);
+                             : [single].filter(t => t && t.hp > 0);
     if (!targets.length) return null;
 
     const crit = critChanceFor(actor, effects);
     const ignores = moveIgnoresShield(move);
     const rows = targets.map(t => estimateOne(actor, t, move, crit, ignores));
     const dots = effects.filter(e => e && e.type === 'damageOverTime' && Number(e.value) > 0);
-    return { move, rows, crit, acc: (typeof getEffectiveAcc === 'function' ? getEffectiveAcc(actor, move) : (move.acc && move.acc < 1 ? move.acc : 1)), dots, enemyKey };
+    return { move, rows, crit, enemyKey, acc: (typeof getEffectiveAcc === 'function' ? getEffectiveAcc(actor, move) : (move.acc && move.acc < 1 ? move.acc : 1)), dots, enemyKey };
   }
 
   /* ---------- render ---------- */
@@ -199,20 +208,27 @@
   function drawGhost(est) {
     clearGhost();
     if (est.charmed) return;
+    // En el Cooperativo la arena normal está oculta: la sombra va en la barra de vida de cada jefe afectado.
+    const coBars = est.enemyKey === 'p2' ? document.querySelectorAll('#co-arena .co-bosshp') : [];
+    const drawOn = (bar, row) => {
+      const t = row.target;
+      if (!bar || !t || !t.maxHp) return;
+      const pct = v => (Math.max(0, v) / t.maxHp) * 100;
+      const minD = Math.min(row.min, row.hp), maxD = Math.min(row.max, row.hp);
+      const g = document.createElement('div');
+      g.className = 'dmg-ghost';
+      g.innerHTML =
+        `<b class="g-rng" style="left:${pct(row.hp - maxD)}%;width:${pct(maxD - minD)}%"></b>` +
+        `<b class="g-min" style="left:${pct(row.hp - minD)}%;width:${pct(minD)}%"></b>`;
+      bar.appendChild(g);
+    };
+    if (coBars.length) {
+      est.rows.forEach(row => drawOn(coBars[state.teams.p2.indexOf(row.target)], row));
+      return;
+    }
     const active = getActive(est.enemyKey);
     const row = est.rows.find(r => r.target === active);
-    // En el Cooperativo la arena normal está oculta: la sombra va en la barra de vida del jefe.
-    const coBar = est.enemyKey === 'p2' ? document.querySelector('#co-arena .co-bosshp') : null;
-    const bar = coBar || document.getElementById('hpbar-' + est.enemyKey);
-    if (!row || !bar || !active.maxHp) return;
-    const pct = v => (Math.max(0, v) / active.maxHp) * 100;
-    const minD = Math.min(row.min, row.hp), maxD = Math.min(row.max, row.hp);
-    const g = document.createElement('div');
-    g.className = 'dmg-ghost';
-    g.innerHTML =
-      `<b class="g-rng" style="left:${pct(row.hp - maxD)}%;width:${pct(maxD - minD)}%"></b>` +
-      `<b class="g-min" style="left:${pct(row.hp - minD)}%;width:${pct(minD)}%"></b>`;
-    bar.appendChild(g);
+    if (row) drawOn(document.getElementById('hpbar-' + est.enemyKey), row);
   }
 
   function hide() {

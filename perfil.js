@@ -349,11 +349,11 @@
     /* ---------- Podio de favoritos ---------- */
     .pf-podium{display:grid;grid-template-columns:1fr 1.18fr 1fr;gap:16px;align-items:end}
     .pf-fav{position:relative}
-    .pf-fav-btn{position:relative;display:flex;flex-direction:column;width:100%;padding:0;border-radius:22px;overflow:hidden;cursor:pointer;color:inherit;font:inherit;text-align:left;
+    .pf-fav-btn{position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;padding:0;border-radius:22px;overflow:hidden;cursor:pointer;color:inherit;font:inherit;text-align:left;
       border:1px solid rgba(var(--c),.55);background:linear-gradient(180deg,rgba(var(--c),.12),rgba(9,18,40,.96) 62%),#0a1226;
       box-shadow:0 18px 44px rgba(0,0,0,.45),0 0 34px rgba(var(--c),.16);transition:transform .2s,box-shadow .2s}
     .pf-fav-btn:hover{transform:translateY(-6px);box-shadow:0 26px 56px rgba(0,0,0,.55),0 0 52px rgba(var(--c),.34)}
-    .pf-fav-art{position:relative;height:210px;overflow:hidden;background:radial-gradient(circle at 50% 30%,rgba(var(--c),.25),rgba(5,10,24,.9))}
+    .pf-fav-art{position:relative;width:100%;height:210px;overflow:hidden;background:radial-gradient(circle at 50% 30%,rgba(var(--c),.25),rgba(5,10,24,.9))}
     .pf-fav--first .pf-fav-art{height:264px}
     .pf-fav-art img{width:100%;height:100%;object-fit:cover;object-position:center 15%;transition:transform .5s}
     .pf-fav-btn:hover .pf-fav-art img{transform:scale(1.07)}

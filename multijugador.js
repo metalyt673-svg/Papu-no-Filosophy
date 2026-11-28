@@ -17,6 +17,15 @@
        coinciden, el anfitrión envía una copia del estado y se resincroniza.
      - Las estadísticas del perfil NO cuentan estas partidas.
 
+   MODO ESPECTADOR
+     - Cualquiera puede entrar a una sala con su código pulsando «👁 Ver como
+       espectador». El anfitrión (J1) reenvía a los espectadores cada acción y
+       ellos la reproducen con el mismo motor y la misma semilla, así que ven
+       animaciones y registro de combate igual que los jugadores.
+     - Quien entra con la partida ya empezada recibe una copia del estado.
+     - Si un espectador se desincroniza, pide una copia nueva al anfitrión.
+     - Los espectadores no pueden actuar, ni cuentan en estadísticas.
+
    NOTAS
      - Necesita conexión a internet para cargar PeerJS y para que los dos
        jugadores se encuentren (servidor de señalización público de PeerJS).
@@ -56,11 +65,21 @@
     lastSeen: 0, leaving: false, ended: false, installed: false, pingTimer: null,
     desyncs: 0,
     avatar: { me: null, opp: null },
-    timer: { key: null, deadline: 0, firedKey: null, int: null }
+    timer: { key: null, deadline: 0, firedKey: null, int: null },
+    // --- espectadores ---
+    spectator: false,                    // true si ESTE navegador es espectador
+    specs: [],                           // (anfitrión) conexiones de espectadores ya sincronizados
+    specLog: [],                         // (anfitrión) historial reenviable de la partida actual
+    specNames: [],                       // (anfitrión) nombres de espectadores
+    specCount: 0,
+    mySkins: {},
+    pn: { p1: 'Jugador 1', p2: 'Jugador 2' }, pa: { p1: null, p2: null },   // (espectador) nombres y avatares
+    specDone: false, specResync: false
   };
+  const MAX_SPECTATORS = 8;
   const oppRole = () => (MP.role === 'p1' ? 'p2' : 'p1');
-  const nickOf = p => (p === MP.role ? MP.nick.me : MP.nick.opp);
-  const avatarOf = p => (p === MP.role ? MP.avatar.me : MP.avatar.opp);
+  const nickOf = p => (MP.spectator ? MP.pn[p] : (p === MP.role ? MP.nick.me : MP.nick.opp));
+  const avatarOf = p => (MP.spectator ? MP.pa[p] : (p === MP.role ? MP.avatar.me : MP.avatar.opp));
 
   /* ---------------- Perfil (icono y nombre) ---------------- */
   function myProfile() {
@@ -109,7 +128,7 @@
     const mine = state.turnOwner === MP.role;
     el.style.display = 'inline-flex';
     el.className = 'mp-timer' + (mine ? ' mine' : '') + (left <= 30000 ? ' low' : '');
-    el.textContent = `⏱ ${fmtTime(left)}${mine ? '' : ' · ' + MP.nick.opp}`;
+    el.textContent = `⏱ ${fmtTime(left)}${mine ? '' : ' · ' + nickOf(state.turnOwner)}`;
     if (left <= 0 && mine) handleTurnTimeout(key);
   }
 
@@ -163,6 +182,24 @@
     }
     el.innerHTML = `${side('p1')}<span class="mp-vs-vs">VS</span>${side('p2')}`;
     el.style.display = 'flex';
+    updateSpecBadge();
+  }
+
+  /* Contador de espectadores («👁 3») dentro del cartel de la partida. */
+  function updateSpecBadge() {
+    const el = byId('mp-vs');
+    if (!el) return;
+    let b = byId('mp-spec-badge');
+    if (!MP.specCount) { if (b) b.style.display = 'none'; return; }
+    if (!b) {
+      b = document.createElement('span');
+      b.id = 'mp-spec-badge';
+      b.className = 'mp-spec-badge';
+      el.appendChild(b);
+    }
+    b.style.display = '';
+    b.textContent = '👁 ' + MP.specCount;
+    b.title = MP.specCount === 1 ? '1 espectador' : MP.specCount + ' espectadores';
   }
 
   /* ---------------- Aleatoriedad compartida (mulberry32) ----------------
@@ -215,6 +252,87 @@
 
   function send(msg) {
     try { if (MP.conn && MP.conn.open) MP.conn.send(msg); } catch (e) { /* conexión cerrada */ }
+    // Las acciones del anfitrión también se reenvían a los espectadores.
+    if (MP.isHost && !MP.spectator && SPEC_ACTIONS[msg.t]) relaySpec({ t: msg.t, by: 'p1', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx });
+  }
+
+  /* ---------------- Espectadores: lado anfitrión ---------------- */
+  const SPEC_ACTIONS = { ban: 1, move: 1, swap: 1, surrender: 1, skip: 1 };
+  const sendTo = (conn, msg) => { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* ignorar */ } };
+
+  /* Añade un elemento al historial y lo envía a todos los espectadores. */
+  function relaySpec(item) {
+    item.i = MP.specLog.length;
+    MP.specLog.push(item);
+    MP.specs.forEach(c => sendTo(c, item));
+  }
+  function broadcastSpecCount() {
+    MP.specCount = MP.specs.length;
+    const m = { t: 'scount', n: MP.specCount };
+    MP.specs.forEach(c => sendTo(c, m));
+    send(m);
+    updateSpecBadge();
+  }
+  function sendConfigToSpec(conn) {
+    sendTo(conn, { t: 'sconfig', bans: MP.bans, seed: MP.seed,
+      pn: { p1: MP.nick.me, p2: MP.nick.opp }, pa: { p1: MP.avatar.me, p2: MP.avatar.opp } });
+  }
+
+  function onSpecConnection(conn) {
+    const md = conn.metadata || {};
+    const nick = cleanNick(md.nick) || 'Espectador';
+    const finish = () => {
+      if (MP.specs.length >= MAX_SPECTATORS) { sendTo(conn, { t: 'sfull' }); setTimeout(() => { try { conn.close(); } catch (e) { /* ignorar */ } }, 300); return; }
+      conn._nick = nick;
+      conn.on('data', msg => onSpecData(conn, msg));
+      const gone = () => {
+        const k = MP.specs.indexOf(conn);
+        if (k >= 0) { MP.specs.splice(k, 1); broadcastSpecCount(); safeLog(`👁 ${esc(nick)} ha dejado de ver la partida.`); }
+      };
+      conn.on('close', gone);
+      conn.on('error', gone);
+      joinSpec(conn);
+    };
+    if (conn.open) finish(); else conn.on('open', finish);
+  }
+
+  /* Pone al espectador al día: configuración, baneos, equipos y, si ya hay batalla, una copia del estado. */
+  async function joinSpec(conn) {
+    if (!MP.active || !MP.seed) {
+      // Aún no hay partida: se queda esperando y se le avisará con 'sconfig' cuando empiece.
+      MP.specWaiting = (MP.specWaiting || []).concat(conn);
+      sendTo(conn, { t: 'shello', active: false });
+      return;
+    }
+    sendTo(conn, { t: 'shello', active: true });
+    const battle = state.phase === 'battle' || state.phase === 'ended';
+    if (battle) await waitFor(() => !state.moveLock && !MP.busy && !MP.draining, 8000);
+    if (!conn.open) return;
+    sendConfigToSpec(conn);
+    // Todo lo siguiente es síncrono: ningún elemento nuevo del historial se cuela entre medias.
+    const hist = MP.specLog.filter(m => m.t === 'ban' || m.t === 'steams' || m.t === 'sdone');
+    hist.forEach(m => sendTo(conn, m));
+    if (battle) sendTo(conn, { t: 'ssnap', init: true, data: buildSnap() });
+    MP.specs.push(conn);
+    safeLog(`👁 ${esc(conn._nick)} ve la partida como espectador.`);
+    broadcastSpecCount();
+  }
+
+  function onSpecData(conn, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'resync_req') sendSpecResync(conn);
+  }
+  async function sendSpecResync(conn) {
+    await waitFor(() => !state.moveLock && !MP.busy && !MP.draining, 8000);
+    if (conn.open && state.phase !== 'select') sendTo(conn, { t: 'ssnap', init: false, data: buildSnap() });
+  }
+
+  function buildSnap() {
+    return JSON.parse(JSON.stringify({
+      teams: state.teams, activeIndex: state.activeIndex, turnOwner: state.turnOwner,
+      turnCount: state.turnCount, suddenDeath: state.suddenDeath, roundActed: state.roundActed,
+      phase: state.phase, rng: rngS, applied: MP.applied, logLen: MP.specLog.length
+    }));
   }
 
   /* ---------------- PeerJS ---------------- */
@@ -263,6 +381,7 @@
 
   function failLobby(msg) {
     resetNetwork();
+    if (!MP.active) { MP.spectator = false; MP.role = null; }
     showChoose();
     setStatus(msg, true);
   }
@@ -291,6 +410,7 @@
         setStatus('');
       });
       peer.on('connection', conn => {
+        if (conn.metadata && conn.metadata.spectator) return onSpecConnection(conn);
         if (MP.conn) { try { conn.close(); } catch (e) { /* ignorar */ } return; }
         MP.conn = conn;
         attachConn(conn);
@@ -345,6 +465,7 @@
       if (!MP.pingTimer) {
         MP.pingTimer = setInterval(() => {
           send({ t: 'p' });
+          MP.specs.forEach(c => sendTo(c, { t: 'p' }));
           if (MP.active && Date.now() - MP.lastSeen > PEER_TIMEOUT_MS) onClose('timeout');
         }, PING_MS);
       }
@@ -389,8 +510,13 @@
         if (MP.active && state.phase === 'select') { updateTurnInfo(); tryStartBattle(); }
         return;
       case 'ban': case 'move': case 'swap': case 'surrender': case 'skip':
+        if (MP.isHost && MP.active) relaySpec({ t: msg.t, by: 'p2', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx });
         MP.queue.push(msg);
         drain();
+        return;
+      case 'scount':
+        MP.specCount = Math.max(0, Number(msg.n) | 0);
+        updateSpecBadge();
         return;
       case 'h':
         MP.hashes.opp[msg.n] = msg.h;
@@ -446,6 +572,15 @@
     MP.ended = false;
     MP.recorded = false;
     seedRng(MP.seed);
+    if (MP.isHost) {
+      // Partida (o revancha) nueva: se reinicia el historial y se avisa a todos los espectadores.
+      MP.specLog = [];
+      const all = MP.specs.concat(MP.specWaiting || []);
+      MP.specWaiting = [];
+      MP.specs = all.filter((c, k) => c && c.open && all.indexOf(c) === k);
+      MP.specs.forEach(sendConfigToSpec);
+      broadcastSpecCount();
+    }
 
     byId('mp-screen').style.display = 'none';
     const logEl = byId('log'); if (logEl) logEl.innerHTML = '';
@@ -461,6 +596,14 @@
 
   function applySelectionUI() {
     if (!MP.active || state.phase !== 'select') return;
+    if (MP.spectator) {
+      ['p1', 'p2'].forEach(p => { const l = byId(p + '-list'); if (l && l.parentElement) l.parentElement.style.display = 'none'; });
+      const sb0 = byId('startBtn'); if (sb0) sb0.style.display = 'none';
+      const sb1 = byId('story-surrender-btn'); if (sb1) sb1.style.display = 'none';
+      const sb2 = byId('mp-surrender-btn'); if (sb2) sb2.style.display = 'none';
+      updateTurnInfo();
+      return;
+    }
     const own = MP.role, opp = oppRole();
     const ownList = byId(own + '-list'), oppList = byId(opp + '-list');
     if (ownList && ownList.parentElement) ownList.parentElement.style.display = '';
@@ -495,6 +638,11 @@
       return c;
     });
     MP.started = true;
+    if (MP.isHost) {
+      relaySpec({ t: 'steams',
+        ids: { p1: state.teams.p1.map(c => c.id), p2: state.teams.p2.map(c => c.id) },
+        skins: { p1: MP.role === 'p1' ? MP.mySkins : MP.oppSkins, p2: MP.role === 'p2' ? MP.mySkins : MP.oppSkins } });
+    }
     MP.origStartBattle();
     applyBattleUI();
     reportHash();   // huella del estado inicial (n = 0)
@@ -508,7 +656,7 @@
       if (lbl) lbl.textContent = `${nickOf(p)}${p === MP.role ? ' (tú)' : ''}`;
     });
     const sb = byId('story-surrender-btn'); if (sb) sb.style.display = 'none';
-    const mine = byId('mp-surrender-btn'); if (mine) mine.style.display = 'inline-block';
+    const mine = byId('mp-surrender-btn'); if (mine) mine.style.display = MP.spectator ? 'none' : 'inline-block';
     updateTurnInfo();
     window.renderMovesArea();
   }
@@ -520,7 +668,9 @@
   }
 
   function reportHash() {
+    if (MP.spectator) return;   // el espectador solo compara con la huella del anfitrión ('sh')
     const n = MP.applied, h = hashState();
+    if (MP.isHost) relaySpec({ t: 'sh', n, h });
     MP.hashes.me[n] = h;
     send({ t: 'h', n, h });
     compareHash(n);
@@ -534,6 +684,7 @@
   }
 
   function desync(n) {
+    if (MP.spectator) return specRequestResync();
     MP.desyncs++;
     console.warn('[multijugador] desincronización en la acción', n);
     safeLog('⚠️ Se detectó una desincronización. Resincronizando…');
@@ -547,28 +698,24 @@
     MP.frozen = true;
     await waitFor(() => !state.moveLock && !MP.busy && !MP.draining, 8000);
     MP.queue = [];
-    const data = JSON.parse(JSON.stringify({
-      teams: state.teams, activeIndex: state.activeIndex, turnOwner: state.turnOwner,
-      turnCount: state.turnCount, suddenDeath: state.suddenDeath, roundActed: state.roundActed,
-      phase: state.phase, rng: rngS, applied: MP.applied
-    }));
+    const data = buildSnap();
     send({ t: 'snap', data });
     MP.frozen = false;
     if (state.phase === 'battle') window.renderMovesArea();
   }
 
-  function applySnapshot(d) {
+  function applySnapshot(d, silent) {
     if (!d || !d.teams) return;
-    MP.queue = [];
+    if (!MP.spectator) MP.queue = [];   // el espectador conserva su cola (lleva acciones posteriores a la copia)
     state.teams.p1 = d.teams.p1; state.teams.p2 = d.teams.p2;
     state.activeIndex = d.activeIndex; state.turnOwner = d.turnOwner;
     state.turnCount = d.turnCount; state.suddenDeath = d.suddenDeath;
     state.roundActed = d.roundActed; state.phase = d.phase;
     rngS = d.rng >>> 0; MP.applied = d.applied;
-    state.moveLock = false; MP.busy = false; MP.frozen = false;
+    state.moveLock = false; MP.busy = false; MP.frozen = false; MP.specResync = false;
     MP.hashes = { me: {}, opp: {} };
     updateArena(); updateTurnInfo();
-    safeLog('✅ Partida resincronizada con el anfitrión.');
+    if (!silent) safeLog('✅ Partida resincronizada con el anfitrión.');
   }
 
   async function drain() {
@@ -584,8 +731,8 @@
     } finally { MP.draining = false; }
   }
 
-  async function applyRemote(msg) {
-    const opp = oppRole();
+  async function applyRemote(msg, who) {
+    const opp = who || oppRole();   // quien hizo la acción (el rival; o cualquiera de los dos si eres espectador)
     if (msg.t === 'ban') {
       if (typeof banTurnPlayer !== 'function' || banTurnPlayer() !== opp || bansFinished()) return;
       if (msg.id !== null && (typeof msg.id !== 'string' || !findBaseById(msg.id) || isBanned(msg.id))) return;
@@ -646,6 +793,8 @@
 
   function finishMatch(winner, reason) {
     MP.ended = true;
+    if (MP.spectator) return specFinish(winner, reason);
+    if (MP.isHost) relaySpec({ t: 'sdone', winner, reason });
     if (winner && !MP.recorded) {
       MP.recorded = true;
       try { if (window.PERFIL && window.PERFIL.recordMultiplayer) window.PERFIL.recordMultiplayer(winner === MP.role); }
@@ -669,6 +818,7 @@
   }
 
   function endButtonsHTML() {
+    if (MP.spectator) return `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button id="mp-exit" class="class-btn">🚪 Salir al menú</button></div>`;
     const connected = !!(MP.conn && MP.conn.open) && !MP.leavingMatch;
     const rematchLabel = MP.rematch.me ? '⏳ Esperando al rival…' : (MP.rematch.opp ? '🔁 Aceptar revancha' : '🔁 Revancha');
     return `<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
@@ -722,6 +872,7 @@
 
   function leaveMatch() {
     send({ t: 'bye' });
+    MP.specs.forEach(c => sendTo(c, { t: 'bye' }));
     MP.leavingMatch = true;
     setTimeout(() => { try { location.reload(); } catch (e) { /* ignorar */ } }, 120);
   }
@@ -750,7 +901,7 @@
       const r = orig.renderBanPhase.apply(this, arguments);
       if (MP.active) {
         const wait = byId('ban-wait');
-        if (wait) wait.innerText = (!bansFinished() && banTurnPlayer() !== MP.role) ? `⏳ Esperando el baneo de ${MP.nick.opp}…` : '';
+        if (wait) wait.innerText = (!bansFinished() && banTurnPlayer() !== MP.role) ? `⏳ Esperando el baneo de ${nickOf(banTurnPlayer())}…` : '';
       }
       return r;
     };
@@ -773,11 +924,13 @@
       if (!MP.active) return orig.updateStartBtn.apply(this, arguments);
       const b = byId('startBtn');
       if (!b) return;
+      if (MP.spectator) { b.style.display = 'none'; return; }
       b.disabled = !(state.teams[MP.role].length === 3) || MP.ready.me || state.phase !== 'select';
       b.innerText = MP.ready.me ? 'Esperando al rival…' : 'Estoy listo ✔';
     };
     W.startBattle = function () {
       if (!MP.active) return orig.startBattle.apply(this, arguments);
+      if (MP.spectator) return;
       if (MP.started || state.phase !== 'select') return;
       const mine = state.teams[MP.role];
       if (mine.length !== 3 || MP.ready.me) return;
@@ -787,6 +940,7 @@
         try { const sid = window.SKINS && window.SKINS.selectedSkinId ? window.SKINS.selectedSkinId(c.id) : null; if (sid) skins[c.id] = sid; }
         catch (e) { /* ignorar */ }
       });
+      MP.mySkins = skins;
       send({ t: 'team', ids: mine.map(c => c.id), skins });
       W.updateStartBtn();
       updateTurnInfo();
@@ -856,7 +1010,10 @@
       if (!MP.active) return r;
       const el = byId('turnInfo');
       if (!el) return r;
-      if (state.phase === 'select') {
+      if (MP.spectator) {
+        if (state.phase === 'select') el.innerText = '👁 Espectador — los jugadores están eligiendo equipo…';
+        else if (state.phase === 'battle') el.innerText = `👁 Turno ${state.turnCount}: ${nickOf(state.turnOwner)}${state.suddenDeath ? ' ⚠️ MUERTE SÚBITA' : ''}`;
+      } else if (state.phase === 'select') {
         el.innerText = MP.ready.me
           ? `Esperando a ${MP.nick.opp}…${MP.ready.opp ? ' (ya está listo)' : ''}`
           : `Elige 3 personajes y pulsa «Estoy listo»${MP.ready.opp ? ` — ${MP.nick.opp} ya está listo` : ''}`;
@@ -884,6 +1041,204 @@
   function lockButtons() {
     const area = byId('moves-area');
     if (area && area.querySelectorAll) area.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  }
+
+  /* ---------------- Espectador: lado cliente ---------------- */
+  function showSpecWait(msg) {
+    byId('mp-step-choose').style.display = 'none';
+    byId('mp-step-wait').style.display = '';
+    byId('mp-code-show').textContent = MP.code || '';
+    byId('mp-wait-msg').textContent = msg;
+    setStatus('');
+  }
+
+  async function spectateRoom() {
+    const nick = cleanNick(byId('mp-nick').value) || 'Espectador';
+    saveNick(nick);
+    MP.nick.me = nick;
+    const code = String(byId('mp-code').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) return setStatus('Escribe el código de 5 caracteres de la sala que quieres ver.', true);
+    MP.isHost = false; MP.role = 'spec'; MP.spectator = true;
+    setStatus('Conectando…');
+    try { await loadPeerLib(); } catch (e) { return failLobby(e.message); }
+
+    let peer;
+    try { peer = new window.Peer({ debug: 0 }); }
+    catch (e) { return failLobby('No se pudo iniciar la conexión: ' + e.message); }
+    MP.peer = peer;
+    let connected = false;
+    const timer = setTimeout(() => { if (!connected) failLobby('No se pudo conectar con la sala (tiempo agotado).'); }, 15000);
+    peer.on('open', () => {
+      const conn = peer.connect(ID_PREFIX + code, { reliable: true, serialization: 'json',
+        metadata: { spectator: true, nick, avatar: myProfile().avatar || null } });
+      MP.conn = conn;
+      conn.on('open', () => {
+        connected = true; clearTimeout(timer);
+        MP.code = code; MP.lastSeen = Date.now();
+        showSpecWait('Conectado como espectador. Esperando a la partida…');
+        if (!MP.pingTimer) {
+          MP.pingTimer = setInterval(() => {
+            send({ t: 'p' });
+            if (MP.active && !MP.specDone && Date.now() - MP.lastSeen > PEER_TIMEOUT_MS) specConnClosed();
+          }, PING_MS);
+        }
+      });
+      conn.on('data', specOnMessage);
+      conn.on('close', specConnClosed);
+      conn.on('error', specConnClosed);
+    });
+    peer.on('error', err => {
+      clearTimeout(timer);
+      if (MP.active) return;
+      const t = err && err.type;
+      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : 'Error de conexión: ' + (t || (err && err.message) || 'desconocido'));
+    });
+  }
+
+  function specOnMessage(msg) {
+    if (!msg || typeof msg !== 'object') return;
+    MP.lastSeen = Date.now();
+    switch (msg.t) {
+      case 'p': return;
+      case 'shello':
+        showSpecWait(msg.active ? 'Sincronizando con la partida…' : 'Conectado como espectador. La partida empezará cuando los dos jugadores estén dentro…');
+        return;
+      case 'sfull': return failLobby('La sala ya tiene el máximo de espectadores.');
+      case 'sconfig': return beginSpectate(msg);
+      case 'scount': MP.specCount = Math.max(0, Number(msg.n) | 0); updateSpecBadge(); return;
+      case 'bye': return specConnClosed();
+      case 'ssnap':
+        if (!msg.init) {
+          // Copia pedida por desincronización: se descarta lo ya obsoleto y la copia pasa la primera.
+          const L = Number(msg.data && msg.data.logLen) || 0;
+          MP.queue = MP.queue.filter(m => m.i >= L);
+          MP.queue.unshift(msg);
+        } else MP.queue.push(msg);
+        specDrain();
+        return;
+      case 'ban': case 'move': case 'swap': case 'skip': case 'surrender':
+      case 'steams': case 'sh': case 'sdone':
+        MP.queue.push(msg);
+        specDrain();
+        return;
+    }
+  }
+
+  function beginSpectate(cfg) {
+    MP.active = true; MP.spectator = true; MP.role = 'spec';
+    installPatches();
+    MP.bans = !!cfg.bans; MP.seed = cfg.seed >>> 0;
+    MP.pn = { p1: cleanNick(cfg.pn && cfg.pn.p1) || 'Jugador 1', p2: cleanNick(cfg.pn && cfg.pn.p2) || 'Jugador 2' };
+    MP.pa = { p1: cfg.pa && typeof cfg.pa.p1 === 'string' ? cfg.pa.p1.slice(0, 80) : null,
+              p2: cfg.pa && typeof cfg.pa.p2 === 'string' ? cfg.pa.p2.slice(0, 80) : null };
+    MP.started = false; MP.queue = []; MP.draining = false;
+    MP.applied = 0; MP.hashes = { me: {}, opp: {} };
+    MP.applyingRemote = false; MP.presetTarget = null; MP.busy = false; MP.frozen = false;
+    MP.ended = false; MP.recorded = true; MP.specDone = false; MP.specResync = false; MP.result = null;
+    seedRng(MP.seed);
+
+    byId('mp-screen').style.display = 'none';
+    const logEl = byId('log'); if (logEl) logEl.innerHTML = '';
+    hideEndUi();
+    state.moveLock = false;
+    window.GAME_MODE = 'pvp';
+    window.startMode('pvp', MP.bans);
+    renderVsBanner();
+    startTurnTimerLoop();
+    MP.timer.key = null; MP.timer.firedKey = null;
+    safeLog(`👁 Estás viendo la partida como espectador: ${esc(nickOf('p1'))} (J1) contra ${esc(nickOf('p2'))} (J2).`);
+  }
+
+  async function specDrain() {
+    if (MP.draining) return;
+    MP.draining = true;
+    try {
+      while (MP.queue.length && !MP.leaving) {
+        const head = MP.queue[0];
+        const idle = () => !state.moveLock && !MP.busy && (head.t === 'ssnap' || !MP.frozen);
+        const ok = await waitFor(idle, 15000);
+        if (!ok) { specRequestResync(); continue; }
+        const msg = MP.queue.shift();
+        try { await specProcess(msg); } catch (e) { console.warn('[multijugador] espectador:', e); specRequestResync(); }
+      }
+    } finally { MP.draining = false; }
+  }
+
+  async function specProcess(msg) {
+    if (msg.t === 'ssnap') {
+      if (state.phase === 'select' && !MP.started) return;
+      applySnapshot(msg.data, true);
+      return;
+    }
+    if (msg.t === 'sdone') return specFinish(msg.winner, msg.reason);
+    if (msg.t === 'sh') {
+      if (MP.started && !MP.frozen && MP.applied === msg.n && hashState() !== msg.h) specRequestResync();
+      return;
+    }
+    if (msg.t === 'steams') return startSpecBattle(msg);
+    if (msg.by !== 'p1' && msg.by !== 'p2') return;
+    await applyRemote(msg, msg.by);
+  }
+
+  async function startSpecBattle(msg) {
+    if (MP.started) return;
+    await waitFor(() => state.phase === 'select' && byId('game-root') && byId('game-root').style.display !== 'none', 8000);
+    const build = p => {
+      const ids = msg.ids && Array.isArray(msg.ids[p]) ? msg.ids[p].slice(0, 3).map(String) : [];
+      const skins = msg.skins && msg.skins[p] && typeof msg.skins[p] === 'object' ? msg.skins[p] : {};
+      return ids.map(id => {
+        const base = findBaseById(id);
+        if (!base) return null;
+        const c = cloneCharacter(base);
+        try {
+          const skinId = typeof skins[id] === 'string' ? skins[id] : null;
+          const img = skinId && window.SKINS && window.SKINS.skinImg ? window.SKINS.skinImg(skinId, id) : null;
+          if (img) c.img = img; else if (base.__img0) c.img = base.__img0;
+        } catch (e) { /* ignorar */ }
+        return c;
+      }).filter(Boolean);
+    };
+    const t1 = build('p1'), t2 = build('p2');
+    if (t1.length !== 3 || t2.length !== 3) return showInfoBanner('⚠️ No se pudieron cargar los equipos de la partida.');
+    state.teams.p1 = t1; state.teams.p2 = t2;
+    MP.started = true;
+    MP.origStartBattle();
+    applyBattleUI();
+  }
+
+  function specRequestResync() {
+    if (MP.specResync || MP.ended) return;
+    MP.specResync = true; MP.frozen = true;
+    safeLog('⚠️ Resincronizando con el anfitrión…');
+    send({ t: 'resync_req' });
+    setTimeout(() => { if (MP.specResync && !MP.ended) { MP.specResync = false; specRequestResync(); } }, 10000);
+  }
+
+  function specFinish(winner, reason) {
+    if (MP.specDone) return;
+    MP.specDone = true; MP.ended = true;
+    const loser = winner === 'p1' ? 'p2' : 'p1';
+    const title = winner ? `🏆 Gana ${nickOf(winner)}` : 'Partida terminada';
+    let sub = '';
+    if (winner && reason === 'surrender') sub = `${nickOf(loser)} se ha rendido.`;
+    if (winner && reason === 'disconnect') sub = `${nickOf(loser)} se ha desconectado.`;
+    MP.result = { title, sub };
+    const t = byId('turnInfo'); if (t) t.innerText = title;
+    const mine = byId('mp-surrender-btn'); if (mine) mine.style.display = 'none';
+    if (state.phase === 'battle') state.phase = 'ended';
+    showEndUi();
+  }
+
+  function specConnClosed() {
+    if (MP.leaving || !MP.spectator) return;
+    if (!MP.active) return failLobby('Se perdió la conexión con la sala.');
+    if (MP.pingTimer) { clearInterval(MP.pingTimer); MP.pingTimer = null; }
+    if (MP.specDone) { MP.ended = true; return; }
+    MP.specDone = true; MP.ended = true;
+    state.phase = 'ended';
+    MP.result = { title: 'Partida terminada', sub: 'El anfitrión se ha desconectado.' };
+    const t = byId('turnInfo'); if (t) t.innerText = MP.result.title;
+    showEndUi();
   }
 
   /* ---------------- Interfaz: menú y sala ---------------- */
@@ -916,6 +1271,8 @@
     .mp-vs-name{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .mp-vs-name small{font-weight:600;color:#94a3b8}
     .mp-vs-vs{font-weight:900;letter-spacing:.12em;color:#d8ccff;padding:6px 12px;border-radius:99px;background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.35)}
+    .mp-spec-badge{margin-left:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#d8ccff;
+      background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.35);white-space:nowrap}
     #mp-result{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.72);z-index:124}
     #mp-result .mp-result-card{padding:22px 26px;border-radius:16px;background:#0b1530;border:1px solid rgba(148,163,184,.25);text-align:center;min-width:260px;max-width:90vw}`;
     document.head.appendChild(st);
@@ -940,6 +1297,8 @@
               <input id="mp-code" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
               <button id="mp-join" class="menu-btn" style="margin:0;white-space:nowrap">🔗 Unirse</button>
             </div>
+            <button id="mp-spectate" class="menu-btn" style="margin-top:8px">👁 Ver como espectador</button>
+            <div class="small" style="margin-top:4px;opacity:.75">Escribe el código de una sala en marcha para mirar la partida sin poder jugar.</div>
           </div>
           <div id="mp-step-wait" style="display:none">
             <div class="small">Código de sala</div>
@@ -955,6 +1314,7 @@
       document.body.appendChild(s);
       byId('mp-create').addEventListener('click', createRoom);
       byId('mp-join').addEventListener('click', joinRoom);
+      byId('mp-spectate').addEventListener('click', spectateRoom);
       byId('mp-back').addEventListener('click', closeLobby);
       byId('mp-copy').addEventListener('click', () => {
         const code = MP.code;
@@ -1004,6 +1364,7 @@
 
   function closeLobby() {
     resetNetwork();
+    if (!MP.active) { MP.spectator = false; MP.role = null; }
     byId('mp-screen').style.display = 'none';
     byId('main-menu').style.display = 'flex';
   }
@@ -1017,5 +1378,5 @@
   else init();
 
   // Para depurar desde la consola del navegador.
-  window.MULTIJUGADOR = { MP, open: openLobby, createRoom, joinRoom, hashState };
+  window.MULTIJUGADOR = { MP, open: openLobby, createRoom, joinRoom, spectateRoom, hashState };
 })();
