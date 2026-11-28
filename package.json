@@ -1,0 +1,38 @@
+{
+  "name": "papu-no-filosophy",
+  "productName": "Papu-no-Filosophy",
+  "version": "1.0.0",
+  "description": "Juego oficial de Papu no Filosophy",
+  "main": "main.js",
+  "author": "metalyt673-svg",
+  "license": "SEE LICENSE IN game/LICENSE",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.papu.nofilosophy",
+    "productName": "Papu-no-Filosophy",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "icon.png",
+      "preload.js",
+      "game/**/*",
+      "!game/Start.bat",
+      "!game/.gitignore",
+      "!game/README.md"
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "Papu-no-Filosophy.exe",
+      "icon": "icon.ico"
+    }
+  }
+}

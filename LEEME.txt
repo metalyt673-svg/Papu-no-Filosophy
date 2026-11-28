@@ -1,0 +1,26 @@
+COMO CREAR EL .EXE
+1. Instala Node.js LTS: https://nodejs.org
+2. Doble clic en crear-exe.bat
+3. Al terminar, el juego esta en dist\Papu-no-Filosophy.exe
+   (es un unico archivo portable: puedes moverlo o pasarlo a otros PCs)
+
+Para probar sin crear el .exe: doble clic en probar-juego.bat
+
+Teclas dentro del juego: F11 = pantalla completa, Ctrl+R = recargar.
+Icono: ya esta puesto (icon.ico / icon.png). Para cambiarlo, reemplaza esos dos archivos.
+
+Nota: el multijugador/amigos usa PeerJS desde internet, asi que
+esas partes necesitan conexion. El modo solo funciona sin internet.
+
+DIARIO (guardado del progreso)
+- Dentro de "Mas modos" hay una tarjeta "Diario": resumen de tu partida,
+  "Guardar copia" (descarga un .json) y "Cargar copia" (restaura ese .json).
+- Para pasar tu progreso del navegador a la app .exe:
+    1. Abre el juego en el navegador con game\Start.bat (con esta version).
+    2. Diario > Guardar copia.
+    3. Abre Papu-no-Filosophy.exe > Diario > Cargar copia.
+- La app .exe ademas guarda una copia automatica en
+  %APPDATA%\Papu-no-Filosophy\diario.json y la restaura sola si se borra.
+- Si tu version del navegador NO tiene Diario: abre el juego, pulsa F12,
+  en Consola escribe  copy(JSON.stringify(localStorage))  y pega el resultado
+  en un archivo .json; ese archivo tambien se puede cargar desde el Diario.
