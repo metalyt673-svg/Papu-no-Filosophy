@@ -124,15 +124,23 @@
         if (typeof bi === 'number' && state.teams.p2[bi]) single = state.teams.p2[bi];
       }
     } catch (e) { /* ignorar */ }
-    const targets = move.aoe ? getAliveChars(enemyKey)
-                             : [single].filter(t => t && t.hp > 0);
+    let targets = move.aoe ? getAliveChars(enemyKey)
+                           : [single].filter(t => t && t.hp > 0);
+    // Rabioso: el único objetivo es quien lo enfureció (aunque esté en el banquillo).
+    let rageSrc = null;
+    if (typeof getRageSource === 'function') {
+      const s = getRageSource(actor);
+      if (s && getKeyOfTarget(s) === enemyKey) { rageSrc = s; targets = [s]; }
+    }
     if (!targets.length) return null;
 
     const crit = critChanceFor(actor, effects);
     const ignores = moveIgnoresShield(move);
     const rows = targets.map(t => estimateOne(actor, t, move, crit, ignores));
     const dots = effects.filter(e => e && e.type === 'damageOverTime' && Number(e.value) > 0);
-    return { move, rows, crit, enemyKey, acc: (typeof getEffectiveAcc === 'function' ? getEffectiveAcc(actor, move) : (move.acc && move.acc < 1 ? move.acc : 1)), dots, enemyKey };
+    const cf = typeof getControlEffect === 'function' ? getControlEffect(actor, 'confuse') : null;
+    const confuse = cf ? { chance: getConfuseChance(cf), convert: getConfuseConvert(cf) } : null;
+    return { move, rows, crit, enemyKey, confuse, rageSrc, acc: (typeof getEffectiveAcc === 'function' ? getEffectiveAcc(actor, move) : (move.acc && move.acc < 1 ? move.acc : 1)), dots, enemyKey };
   }
 
   /* ---------- render ---------- */
@@ -168,6 +176,9 @@
       h += killBadge(r) + '</div>';
     });
     const notes = [];
+    if (est.rageSrc) notes.push(`🤬 Rabioso: Solo puede atacar a ${est.rageSrc.name}`);
+    if (est.confuse && est.confuse.chance > 0 && est.confuse.convert > 0)
+      notes.push(`🌀 Confundido: ${Math.round(est.confuse.chance * 100)}% de que el ${Math.round(est.confuse.convert * 100)}% del daño cure al objetivo`);
     if (est.acc < 1) notes.push(`🎯 Precisión ${Math.round(est.acc * 100)}%: Podría fallar`);
     est.dots.forEach(e => notes.push(
       `${getStatusLabel(e.status || 'burn')}: ${Math.round(e.value)}/turno × ${Math.max(1, Number(e.duration) || 1)}`));
