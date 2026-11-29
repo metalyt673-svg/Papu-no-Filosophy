@@ -106,7 +106,8 @@
     { id: 'yami',        file: 'yami.jpg',         name: 'Yami',         rarity: 'legendaria' },
     { id: 'yami-dark',   file: 'yami dark.jpg',    name: 'Yami Dark',    rarity: 'legendaria' },
     { id: 'zagred',      file: 'zagred.jpg',       name: 'Zagred',       rarity: 'legendaria' },
-    { id: 'king',        file: 'king.jpg',         name: 'King',         rarity: 'legendaria' }
+    { id: 'king',        file: 'king.jpg',         name: 'King',         rarity: 'legendaria' },
+    { id: 'pnp_welcome',        file: 'pnp_welcome.png',         name: 'Papu no Border',         rarity: 'legendaria' }
   ];
 
   /* ---------------- utilidades ---------------- */

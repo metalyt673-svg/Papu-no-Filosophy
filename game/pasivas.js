@@ -34,6 +34,8 @@
                                                 +taken % (el crítico base del juego es 8 %, x1.5 de daño).
                                                 Ej.: passive: { type:'unpredictable', name:'…', desc:'…',
                                                                 dealt: 30, taken: 20 }
+     teamBarrier       percent, duration        (la gestiona barrera.js) Al empezar un turno de su equipo con ella de
+                                                titular, todos los aliados ganan una [Barrera] de ese % de sus PS máx.
      endTurnRecover    heal, shield, max        Al TERMINAR su turno estando activo: recupera `heal` de vida
                                                 (cantidad fija) y gana `shield` de escudo (si pones `max`,
                                                 el escudo no pasa de ese tope). No salta si se cambia por
@@ -57,7 +59,7 @@
   'use strict';
 
   const TYPES = new Set(['ultKillExtraTurn', 'dodge', 'lastStand', 'turnShield', 'turnRegen',
-    'openingShield', 'openingBuff', 'executeDamage', 'onKill', 'onHitDebuff', 'hitCooldown', 'onHitBurnAll', 'endTurnRecover', 'tripleBasic', 'unpredictable']);
+    'openingShield', 'openingBuff', 'executeDamage', 'onKill', 'onHitDebuff', 'hitCooldown', 'onHitBurnAll', 'endTurnRecover', 'tripleBasic', 'unpredictable', 'teamBarrier']);
   const getPassive = (ch, type) => (ch && ch.passive && ch.passive.type === type) ? ch.passive : null;
   const pname = ch => (ch.passive && ch.passive.name) || 'Pasiva';
   const enemyOf = key => key === 'p1' ? 'p2' : 'p1';

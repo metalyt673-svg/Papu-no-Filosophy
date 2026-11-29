@@ -12,6 +12,23 @@
 const PATCH_NOTES = [
 
 {
+  version: 'v1.14',
+  date: '29/11/26',
+  summary: 'REVAMP de Secre: pasa de atacante a soporte-debilitadora (Secre Swallowtail), con barreras para el equipo, silencio total y tres mecánicas nuevas en el juego.',
+  changes: [
+{ type: 'nuevo', target: 'Sistema - Barrera', desc: 'NUEVO. La [Barrera] es un escudo con duración: se suma al escudo normal y, pasados sus turnos, desaparece lo que no se haya gastado.' },
+{ type: 'nuevo', target: 'Sistema - Silencio total', desc: 'NUEVO. Un personaje en silencio total solo puede usar su ataque básico (la IA también lo respeta).' },
+{ type: 'nuevo', target: 'Sistema - Inmunidad a Barrera', desc: 'NUEVO. El personaje afectado no puede ganar escudo ni [Barrera] mientras dure el efecto.' },
+{ type: 'ajuste', target: 'Secre - Rol y estadísticas', desc: 'Ahora es Secre Swallowtail, soporte y debilitadora (antes atacante). VIDA de 108 a 124, ATQ de 36 a 24, DEF de 11 a 15. VEL sin cambios (24).' },
+{ type: 'nuevo', target: 'Secre - Pasiva: Polvo de Mariposa', desc: 'NUEVA. Al comenzar un turno de su equipo con ella como titular en batalla, otorga a todos los aliados una [Barrera] equivalente al 20 % de sus PS máximos durante 2 turnos.' },
+{ type: 'ajuste', target: 'Secre - Polvo de Escamas (básico)', desc: 'Sustituye a Aguijón. Antes: poder 18 y 40 % de provocar sangrado. Ahora: poder 17 y 40 % de reducir 4 VEL al enemigo durante 2 turnos.' },
+{ type: 'ajuste', target: 'Secre - Sealing Magic', desc: 'Sustituye a Sombras Cortantes. Otorga a todos los aliados «Sealing Magic» durante 2 turnos: al recibir daño, ganan una [Barrera] equivalente al 100 % del daño recibido durante 2 turnos. Al terminar el efecto, recuperan HP equivalentes al 50 % de sus HP máximos. Cooldown 4.' },
+{ type: 'ajuste', target: 'Secre - Sello de Alas', desc: 'Sustituye a Velo Sutil. Poder 24: el enemigo no puede recibir [Barrera] durante 2 turnos y un aliado aleatorio recupera 1 turno de enfriamiento. Cooldown 3.' },
+{ type: 'ajuste', target: 'Secre - ULTI: Mariposa del Silencio', desc: 'Sustituye a Niebla Asesina. Ya no inflige daño: deja al enemigo en silencio total 2 turnos y otorga Contraataque durante 2 turnos al aliado con mayor ATK. Cooldown 7.' }
+  ]
+},
+
+{
   version: 'v1.13',
   date: '20/11/26',
   summary: 'Revamp de healers: curaciones en área para el equipo, más variedad (limpiar debufos, escudos) y arreglo de varias curas que no funcionaban. Las cantidades de curación se mantienen: la cura en área es menor por aliado.',

@@ -14779,62 +14779,69 @@ moves: [
         duration: 2}, type:'attack'} ] },
 {
   id: 'secre',
-  name: 'Secre',
+  name: 'Secre Swallowtail',
   img: 'personajes/secre.jpg',
-  classes: ['atacante', 'debilitador'],
-  hp: 108,
-  atk: 36,
-  def: 11,
+  classes: ['soporte', 'debilitador'],
+  hp: 124,
+  atk: 18,
+  def: 24,
   spd: 24,
+  passive: {
+    type: 'teamBarrier',
+    name: 'Polvo de Mariposa',
+    desc: 'Al comenzar un turno de su equipo con ella como titular en batalla, otorga a todos los aliados una [Barrera] equivalente al 20 % de sus PS máximos durante 2 turnos.',
+    percent: 0.2,
+    duration: 2
+  },
   moves: [
     {
       id: 'sec1',
-      name: 'Aguijón',
-      power: 18,
+      name: 'Magia de sellado: LLave maestra',
+      power: 17,
       acc: 1.0,
-      desc: 'Secre ataca con un movimiento fulminante, tan rápido que a veces abre una pequeña herida.',
+      desc: 'Secre lanza un golpe veloz cubierto de polvo brillante. 40 % de probabilidad de reducir 4 SPD al enemigo durante 2 turnos.',
       baseCooldown: 0,
       type: 'attack',
-      effect: { type: 'damageOverTime', status: 'bleed', value: 4, duration: 2, prob: 0.4 }
+      effect: { type: 'debuff', stat: 'spd', value: 4, duration: 2, prob: 0.4 }
     },
     {
       id: 'sec2',
-      name: 'Sombras Cortantes',
-      power: 26,
-      acc: 0.94,
-      desc: 'Secre golpea desde las sombras, bajando la defensa del enemigo mientras afila su propia puntería.',
-      baseCooldown: 2,
-      type: 'attack',
+      name: 'Sealing Magic',
+      power: 0,
+      acc: 1.0,
+      desc: 'Otorga a todos los aliados «Sealing Magic» durante 2 turnos: al recibir daño, ganan una [Barrera] equivalente al 100 % del daño recibido durante 2 turnos. Al terminar el efecto, recuperan HP equivalentes al 50 % de sus HP máximos.',
+      baseCooldown: 4,
+      type: 'support',
+      aoe: true,
       effects: [
-        { type: 'debuff', stat: 'def', value: 6, duration: 2, prob: 0.9 },
-        { type: 'critChance', value: 20, duration: 2 }
+        { type: 'sealingMagic', pct: 1, heal: 0.5, duration: 2, barrierDuration: 2 }
       ]
     },
     {
       id: 'sec3',
-      name: 'Velo Sutil',
-      power: 0,
-      acc: 1.0,
-      desc: 'Secre se vuelve casi invisible, ganando velocidad y agresividad de golpe.',
+      name: 'Sello de Alas',
+      power: 24,
+      acc: 0.95,
+      desc: 'Daña al enemigo y le impide recibir [Barrera] durante 2 turnos. Restaura 1 turno de enfriamiento a un aliado aleatorio.',
       baseCooldown: 3,
-      type: 'support',
+      type: 'attack',
       effects: [
-        { type: 'tempSpd', value: 12, duration: 2 },
-        { type: 'tempAtk', value: 8, duration: 2 }
+        { type: 'barrierImmunity', duration: 2 },
+        { type: 'cdRestore', amount: 1 }
       ]
     },
     {
       id: 'sec4',
-      name: 'ULTI: Niebla Asesina',
-      power: 30,
-      acc: 0.85,
-      desc: 'Secre desaparece entre la niebla y golpea con precisión letal, desangrando al enemigo y robando su fuerza vital.',
+      name: 'ULTI: Magia de sellado; Prisión eterna',
+      power: 0,
+      acc: 1.0,
+      desc: 'No inflige daño. Silencio total al enemigo durante 2 turnos (solo podrá usar su ataque básico) y otorga Contraataque durante 2 turnos al aliado con mayor ATK.',
       baseCooldown: 7,
-      type: 'attack',
+      type: 'support',
+      aoe: true,
       effects: [
-        { type: 'lifesteal', value: 30, duration: 1 },
-        { type: 'damageOverTime', status: 'bleed', value: 10, duration: 3, prob: 0.85 },
-        { type: 'critChance', value: 30, duration: 2 }
+        { type: 'silence', duration: 2 },
+        { type: 'counterHighestAtk', duration: 2 }
       ]
     }
   ]

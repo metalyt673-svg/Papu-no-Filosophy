@@ -26,6 +26,13 @@
      el marco equipado se dibuja alrededor del icono (chip y perfil), hay un botón
      «🎖️ Marco» para cambiarlo y viaja en snapshot().marco para que lo vean los amigos.
 
+   CÓDIGOS DE CANJE (codes.js, que debe cargarse ANTES que este archivo):
+     el botón «🎟️ Código de canje» del perfil abre una ventana donde se escribe un
+     código. Si existe en codes.js y no se había usado, da sus recompensas (monedas,
+     cofres del Inventario y/o marcos). Cada código solo se canjea una vez; los ya
+     usados se guardan en localStorage ('batalla-codigos'). Los códigos nuevos se
+     añaden en codes.js, no aquí.
+
    DÓNDE AJUSTAR COSAS:
      - Rangos y puntos de gloria:  RANKS y computePoints()
      - Modos de batalla libre:     FREE_MODES
@@ -40,6 +47,7 @@
   }
 
   const KEY = 'batalla-perfil';
+  const CODES_KEY = 'batalla-codigos';   // códigos de canje ya usados (ver codes.js)
   const NAME_MAX = 16;
 
   const FREE_MODES = [
@@ -448,6 +456,33 @@
     .pf-pk-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
     .pf-empty{grid-column:1 / -1;padding:30px;text-align:center;color:#8fa0bb}
 
+    /* ---------- Código de canje ---------- */
+    .pf-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .pf-code{width:min(480px,100%);max-height:min(88vh,660px);display:flex;flex-direction:column;gap:14px;padding:22px;overflow:auto;border-radius:22px;
+      border:1px solid rgba(251,191,36,.4);background:linear-gradient(180deg,rgba(251,191,36,.07),rgba(255,255,255,.01)),#0b1427;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pf-pop .22s}
+    .pf-code .pf-pk-head{margin-bottom:0}
+    .pf-code-row{display:flex;gap:10px}
+    .pf-code-input{flex:1 1 auto;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:inherit;
+      font-size:17px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;outline:none;transition:border-color .15s,box-shadow .15s}
+    .pf-code-input::placeholder{color:rgba(255,255,255,.3);letter-spacing:.03em;font-weight:600;text-transform:none}
+    .pf-code-input:focus{border-color:#fbbf24;box-shadow:0 0 0 3px rgba(251,191,36,.18)}
+    .pf-code-input.bad{border-color:#f87171;animation:pf-shake .35s}
+    .pf-code-msg{min-height:20px;font-size:13px;line-height:1.4;color:#fca5a5}
+    .pf-code-msg:empty{display:none}
+    .pf-code-win{padding:14px 16px;border-radius:16px;border:1px solid rgba(74,222,128,.5);background:linear-gradient(180deg,rgba(74,222,128,.13),rgba(74,222,128,.03));animation:pf-pop .25s}
+    .pf-code-win-t{font-weight:800;font-size:15px;color:#86efac;margin-bottom:10px}
+    .pf-code-rw{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:13.5px}
+    .pf-code-rw + .pf-code-rw{margin-top:7px}
+    .pf-code-rw-ic{display:flex;align-items:center;justify-content:center;width:30px;height:30px;font-size:19px;flex:0 0 auto}
+    .pf-code-rw-ic img{width:24px;height:24px;object-fit:contain}
+    .pf-code-rw b{font-size:15px;color:#fde68a}
+    .pf-code-rw small{display:block;color:#9fb0c9;font-size:11.5px;margin-top:1px}
+    .pf-code-used-h{font-size:12px;font-weight:800;letter-spacing:.04em;color:#8fa0bb;margin-top:2px}
+    .pf-code-used{display:flex;flex-wrap:wrap;gap:7px}
+    .pf-code-used span{padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;letter-spacing:.05em;color:#cbd5e1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+    .pf-code-used small{font-weight:500;color:#7f8fa8;letter-spacing:0;margin-left:5px}
+    @keyframes pf-shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
     @keyframes pf-spin{to{transform:rotate(360deg)}}
     @keyframes pf-shine{from{background-position:220% 0}to{background-position:-120% 0}}
     @keyframes pf-fade{from{opacity:0}to{opacity:1}}
@@ -457,10 +492,10 @@
     .pf-wrap > *:nth-child(2){animation-delay:.05s}.pf-wrap > *:nth-child(3){animation-delay:.1s}.pf-wrap > *:nth-child(4){animation-delay:.15s}
     .pf-wrap > *:nth-child(5){animation-delay:.2s}.pf-wrap > *:nth-child(6){animation-delay:.25s}.pf-wrap > *:nth-child(7){animation-delay:.3s}
     @media (prefers-reduced-motion:reduce){
-      .pf-ring,.pf-xp i::after,.pf-wrap > *,.pf-modal,.pf-pk{animation:none!important}
+      .pf-ring,.pf-xp i::after,.pf-wrap > *,.pf-modal,.pf-pk,.pf-code,.pf-code-win,.pf-code-input{animation:none!important}
       .pf-xp i{transition:none}
     }
-    @media (max-width:600px){.pf-hero{padding:22px 18px;gap:20px;justify-content:center;text-align:center}.pf-name-wrap,.pf-xp,.pf-hint{margin-left:auto;margin-right:auto}.pf-rank-row{justify-content:center}.pf-name{text-align:center;padding-right:0}.pf-name-wrap::after{display:none}}
+    @media (max-width:600px){.pf-hero{padding:22px 18px;gap:20px;justify-content:center;text-align:center}.pf-name-wrap,.pf-xp,.pf-hint{margin-left:auto;margin-right:auto}.pf-rank-row,.pf-actions{justify-content:center}.pf-name{text-align:center;padding-right:0}.pf-name-wrap::after{display:none}}
     `;
     document.head.appendChild(st);
   }
@@ -550,7 +585,10 @@
         </div>
         <div class="pf-xp"><i id="pf-xp-fill" style="width:${reduceMotion() ? pct : 0}%" data-pct="${pct}"></i></div>
         <div class="pf-xp-label">${next ? `${g.points} / ${next.min} para ser ${next.icon} ${esc(next.name)}` : '¡Has alcanzado el rango máximo!'}</div>
-        ${window.MARCOS ? `<button type="button" class="class-btn" id="pf-frame-btn" style="margin-top:10px">🎖️ Marco${frameId() ? ': ' + esc(window.MARCOS.nameOf(frameId())) : ''}</button>` : ''}
+        <div class="pf-actions">
+          ${window.MARCOS ? `<button type="button" class="class-btn" id="pf-frame-btn">🎖️ Marco${frameId() ? ': ' + esc(window.MARCOS.nameOf(frameId())) : ''}</button>` : ''}
+          <button type="button" class="class-btn" id="pf-code-btn">🎟️ Código de canje</button>
+        </div>
         <div class="pf-hint">Ganas gloria con victorias en batalla libre (1), capítulos de Historia (3), medallas del Desafío (6), pisos del Infierno (4) y cajas del Inventario (1-50 cada una).</div>
       </div>
     </section>`;
@@ -752,6 +790,7 @@
       const a = P.avatar && charById(P.avatar);
       window.MARCOS.openPicker({ avatar: a ? imgTag(a.img, a.name, '🎮') : '🎮' });
     });
+    byId('pf-code-btn').addEventListener('click', openCodeModal);
     byId('pf-name').addEventListener('input', e => {
       P.name = e.target.value.slice(0, NAME_MAX);
       saveProfile();
@@ -850,6 +889,149 @@
   }
 
   /* =========================================================
+     CÓDIGOS DE CANJE  (los códigos se escriben en codes.js)
+     ========================================================= */
+  /* Sin tildes, sin espacios y en mayúsculas: «papu 2026» = «PAPU2026». */
+  const normCode = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '').toUpperCase();
+
+  function loadRedeemed() {
+    const d = loadJSON(CODES_KEY, {});
+    const used = {};
+    if (d && d.used && typeof d.used === 'object') Object.keys(d.used).forEach(k => { used[k] = Number(d.used[k]) || 0; });
+    return { used };
+  }
+
+  function codeTable() {
+    const out = {}, src = window.REDEEM_CODES;
+    if (src && typeof src === 'object') {
+      Object.keys(src).forEach(k => { if (src[k] && typeof src[k] === 'object') out[normCode(k)] = src[k]; });
+    }
+    return out;
+  }
+
+  /* Canjea un código. Devuelve { ok, msg } o { ok:true, got:{ coins, chests, frames:[{id,name,isNew,coins}] } }. */
+  function redeemCode(raw) {
+    const code = normCode(raw);
+    if (!code) return { ok: false, msg: 'Escribe un código.' };
+    const def = codeTable()[code];
+    if (!def) return { ok: false, msg: 'Ese código no existe.' };
+    if (loadRedeemed().used[code]) return { ok: false, msg: 'Ya has canjeado este código.' };
+
+    const num = v => Math.max(0, Math.min(1e6, Math.floor(Number(v)) || 0));
+    const coins = num(def.coins), chests = num(def.chests);
+    const M = window.MARCOS;
+    const wantFrames = Array.isArray(def.frames) ? def.frames.filter((id, i, a) => a.indexOf(id) === i) : [];
+    const frames = wantFrames.filter(id => {
+      const ok = !!(M && typeof M.valid === 'function' && M.valid(id));
+      if (M && !ok) console.warn('[perfil.js] El código «' + code + '» usa un marco que no existe: ' + id);
+      return ok;
+    });
+
+    // Antes de gastar el código se comprueba que se puede entregar todo lo que promete
+    if (coins && !(window.SKINS && typeof window.SKINS.addCoins === 'function')) return { ok: false, msg: 'La tienda no está disponible ahora mismo.' };
+    if (chests && !(window.INVENTARIO && typeof window.INVENTARIO.add === 'function')) return { ok: false, msg: 'El inventario no está disponible ahora mismo.' };
+    if (wantFrames.length && !M) return { ok: false, msg: 'Los marcos no están disponibles ahora mismo.' };
+    if (!coins && !chests && !frames.length) return { ok: false, msg: 'Este código no tiene recompensas válidas.' };
+
+    // Se marca como usado ANTES de dar nada: si algo falla o se recarga la página, no se puede repetir
+    const R = loadRedeemed();
+    R.used[code] = Date.now();
+    saveJSON(CODES_KEY, R);
+    if (!loadRedeemed().used[code]) return { ok: false, msg: 'No se pudo guardar el canje (¿modo privado?). No se ha gastado el código.' };
+
+    const got = { coins: 0, chests: 0, frames: [] };
+    try { if (coins) got.coins = Number(window.SKINS.addCoins(coins)) || 0; } catch (e) { console.warn('[perfil.js] monedas del código:', e); }
+    try { if (chests) { window.INVENTARIO.add(chests); got.chests = chests; } } catch (e) { console.warn('[perfil.js] cofres del código:', e); }
+    frames.forEach(id => {
+      try {
+        const r = M.give(id);      // si ya lo tiene, marcos.js lo cambia por monedas según su rareza
+        if (r) got.frames.push({ id, name: M.nameOf(id), isNew: !!r.isNew, coins: Number(r.coins) || 0 });
+      } catch (e) { console.warn('[perfil.js] marco del código:', e); }
+    });
+    return { ok: true, got };
+  }
+
+  function usedCodesHTML() {
+    const R = loadRedeemed();
+    const list = Object.keys(R.used).sort((a, b) => R.used[b] - R.used[a]);
+    if (!list.length) return '';
+    return '<div class="pf-code-used-h">Códigos canjeados</div><div class="pf-code-used">'
+      + list.map(c => `<span>${esc(c)}<small>${R.used[c] ? new Date(R.used[c]).toLocaleDateString() : ''}</small></span>`).join('') + '</div>';
+  }
+
+  function rewardsHTML(got) {
+    const row = (ic, main, sub) => `<div class="pf-code-rw"><span class="pf-code-rw-ic">${ic}</span><div>${main}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+    const coinIc = window.SKINS && typeof window.SKINS.coinImg === 'function' ? window.SKINS.coinImg() : '🪙';
+    let h = '';
+    if (got.coins) h += row(coinIc, `<b>+${got.coins}</b> <span>monedas</span>`);
+    if (got.chests) h += row('📦', `<b>+${got.chests}</b> <span>${got.chests === 1 ? 'cofre' : 'cofres'}</span>`, 'Ábrelos en el Inventario');
+    got.frames.forEach(f => {
+      h += row('🎖️', `<span>Marco</span> <b>${esc(f.name)}</b>`, f.isNew ? 'Nuevo · equípalo con el botón «🎖️ Marco»' : 'Ya lo tenías');
+      if (!f.isNew && f.coins) h += row(coinIc, `<b>+${f.coins}</b> <span>monedas</span>`, 'Por el marco repetido');
+    });
+    return h;
+  }
+
+  function closeCodeModal() {
+    const m = byId('pf-code-modal');
+    if (m) m.remove();
+  }
+
+  function openCodeModal() {
+    closeCodeModal();
+    const modal = document.createElement('div');
+    modal.id = 'pf-code-modal';
+    modal.className = 'pf-modal';
+    modal.innerHTML = `
+      <div class="pf-code" role="dialog" aria-modal="true" aria-labelledby="pf-code-title">
+        <div class="pf-pk-head">
+          <div>
+            <h3 id="pf-code-title">🎟️ Código de canje</h3>
+            <p>Escribe un código para recibir recompensas. Cada código solo se puede canjear una vez.</p>
+          </div>
+          <button class="pf-x" id="pf-code-x" title="Cerrar">✕</button>
+        </div>
+        <div class="pf-code-row">
+          <input id="pf-code-input" class="pf-code-input" type="text" maxlength="40" placeholder="Introduce tu código" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button class="class-btn" id="pf-code-go">Canjear</button>
+        </div>
+        <div id="pf-code-msg" class="pf-code-msg" role="status" aria-live="polite"></div>
+        <div id="pf-code-result"></div>
+        <div id="pf-code-used">${usedCodesHTML()}</div>
+        <div class="pf-pk-foot"><button class="class-btn" id="pf-code-close">Cerrar</button></div>
+      </div>`;
+    byId('perfil-screen').appendChild(modal);
+
+    const input = byId('pf-code-input'), msg = byId('pf-code-msg'), out = byId('pf-code-result');
+
+    const submit = () => {
+      const typed = input.value.trim();
+      const r = redeemCode(typed);
+      input.classList.remove('bad');
+      if (!r.ok) {
+        msg.textContent = r.msg;
+        if (typed) out.innerHTML = '';
+        void input.offsetWidth;              // reinicia la animación de error
+        input.classList.add('bad');
+        input.focus();
+        return;
+      }
+      msg.textContent = '';
+      input.value = '';
+      out.innerHTML = `<div class="pf-code-win"><div class="pf-code-win-t">🎉 ¡Código canjeado!</div>${rewardsHTML(r.got)}</div>`;
+      byId('pf-code-used').innerHTML = usedCodesHTML();
+    };
+
+    modal.addEventListener('mousedown', e => { if (e.target === modal) closeCodeModal(); });
+    byId('pf-code-x').addEventListener('click', closeCodeModal);
+    byId('pf-code-close').addEventListener('click', closeCodeModal);
+    byId('pf-code-go').addEventListener('click', submit);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    input.addEventListener('input', () => { input.classList.remove('bad'); msg.textContent = ''; });
+    setTimeout(() => input.focus(), 30);
+  }
+
+  /* =========================================================
      ABRIR / CERRAR
      ========================================================= */
   function openPerfil() {
@@ -861,6 +1043,7 @@
 
   function closePerfil() {
     closePicker();
+    closeCodeModal();
     byId('perfil-screen').style.display = 'none';
     byId('main-menu').style.display = 'flex';
     renderChip();
@@ -870,7 +1053,9 @@
     if (e.key !== 'Escape') return;
     const screen = byId('perfil-screen');
     if (!screen || screen.style.display === 'none') return;
-    if (byId('pf-picker')) closePicker(); else closePerfil();
+    if (byId('pf-picker')) closePicker();
+    else if (byId('pf-code-modal')) closeCodeModal();
+    else closePerfil();
   });
 
   /* =========================================================
