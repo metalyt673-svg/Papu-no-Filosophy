@@ -273,3 +273,7 @@ html body .log{height:clamp(220px,34vh,380px)}
   html body .slot.active,
   html body .turn-info::before{animation:none}
 }
+
+
+/* Icono del ticket «Tabula Rasa» (items/tabula_rasa.png) */
+.tr-ico{width:1.7em;height:1.7em;vertical-align:-.5em;object-fit:contain}

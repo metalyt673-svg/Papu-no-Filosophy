@@ -2146,6 +2146,7 @@
         <button id="menu-pve" class="menu-btn">🤖 Jugador vs IA (3v3)</button>
         <button id="menu-pvp-ban" class="menu-btn">🚫 Jugador vs Jugador — con baneos (3v3)</button>
         <button id="menu-pve-ban" class="menu-btn">🚫🤖 Jugador vs IA — con baneos (3v3)</button>
+        <button id="menu-competitivo" class="menu-btn">🏅 Competitivo vs IA — tu colección vs todo el roster (3v3)</button>
         <button id="menu-glossary" class="menu-btn glossary-btn">📖 Glosario de personajes</button>
         <button id="menu-patchnotes" class="menu-btn patchnotes-btn">📝 Notas de parche</button>
         <button id="menu-support" class="menu-btn support-btn">💬 Soporte / Sugerencias</button>
@@ -2484,14 +2485,18 @@
   <link rel="stylesheet" href="ui-mejorada.css">
 	<script src="notas-parche.js" defer></script>
 	<script src="personajes.js" defer></script>
+	<script src="coleccion.js" defer></script>
+	<script src="coleccion-datos.js" defer></script>
 	<script src="historia.js" defer></script>
 	<script src="game.js" defer></script>
 	<script src="prevision.js" defer></script>
 	<script src="colores-habilidades.js" defer></script>
 	<script src="rejilla.js" defer></script>
 	<script src="baneos.js" defer></script>
+	<script src="competitivo.js" defer></script>
 	<script src="infierno.js" defer></script>
 	<script src="desafio.js" defer></script>
+	<script src="coleccion-ui.js" defer></script>
 	<script src="torneo.js" defer></script>
 	<script src="historia2.js" defer></script>
 	<script src="marcos.js" defer></script>
@@ -3137,6 +3142,11 @@
     document.getElementById('menu-pve').addEventListener('click', ()=> window.startMode('pve', false));
     document.getElementById('menu-pvp-ban').addEventListener('click', ()=> window.startMode('pvp', true));
     document.getElementById('menu-pve-ban').addEventListener('click', ()=> window.startMode('pve', true));
+    const btnComp = document.getElementById('menu-competitivo');
+    if (btnComp && !btnComp.dataset.boundHtml) {
+      btnComp.dataset.boundHtml = '1';
+      btnComp.addEventListener('click', ()=> window.startMode('pve', true, { competitive: true }));
+    }
     document.getElementById('menu-glossary').addEventListener('click', ()=> window.openGlossary());
     document.getElementById('menu-story').addEventListener('click', ()=> window.openStoryMode());
 

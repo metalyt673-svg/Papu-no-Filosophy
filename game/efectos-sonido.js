@@ -19,7 +19,8 @@
     cancel: { src: 'efectos de sonido/cancel.mp3', volume: 0.6 },
     app:    { src: 'efectos de sonido/app.mp3',    volume: 0.6 },
     mision:      { src: 'efectos de sonido/misiones.mp3',     volume: 0.7 },   // al elegir una misión
-    enhorabuena: { src: 'efectos de sonido/enhorabuena.mp3',  volume: 0.8 }    // al reclamar la recompensa
+    enhorabuena: { src: 'efectos de sonido/enhorabuena.mp3',  volume: 0.8 },  // al reclamar la recompensa
+    gain:        { src: 'efectos de sonido/gain.mp3',         volume: 0.85 }  // SSR en gacha (tras premio.jpg)
     // ejemplo: hit:  { src: 'efectos de sonido/hit.mp3',  volume: 0.8 },
     // ejemplo: win:  { src: 'efectos de sonido/win.mp3',  volume: 0.8 },
   };
@@ -104,7 +105,7 @@
 
   /* ---------- ¿es un botón de modo de juego? ---------- */
   // Añade aquí los ids de nuevos modos si los creas.
-  const SEL_MODOS = '#menu-pvp, #menu-pve, #menu-pvp-ban, #menu-pve-ban, #menu-story, #menu-coop';
+  const SEL_MODOS = '#menu-pvp, #menu-pve, #menu-pvp-ban, #menu-pve-ban, #menu-competitivo, #menu-story, #menu-coop';
   const esModo = el => !!(el.closest && el.closest(SEL_MODOS));
 
   /* ---------- ¿estamos en pleno combate? ---------- */

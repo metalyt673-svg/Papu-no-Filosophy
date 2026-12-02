@@ -769,7 +769,9 @@
     const rs = byId('restartBtn'); if (rs) rs.style.display = '';
     state.moveLock = false;
     W.GAME_MODE = 'pvp';
-    W.startMode('pvp', false);          // selección de equipos (los dos paneles); no hay baneos
+    // Selección de equipos (los dos paneles); no hay baneos. Cada jugador solo puede usar los
+    // personajes que tiene desbloqueados (regla 'cooperativo' de coleccion.js), también en solitario.
+    W.startMode('pvp', false, { coleccion: 'cooperativo' });
     startTimerLoop();
     const b = bossById(CO.bossId);
     if (CO.local) safeLog(`🧪 Práctica en solitario contra ${esc(b.name)}: controlas a los dos jugadores. No da recompensas.`);

@@ -117,12 +117,18 @@
     return null;
   }
 
+  // Colección: solo personajes desbloqueados (no afecta a feasible(), que genera pisos)
+  function collectionBlock(base) {
+    return (window.Coleccion && !window.Coleccion.esUsable(base.id, 'infierno'))
+      ? 'Bloqueado: aún no lo has conseguido' : null;
+  }
+
   function teamProblems(bases, restrictions) {
     const problems = [];
     const size = teamSizeFor(restrictions);
     if (bases.length !== size) problems.push(`Elige ${size} personaje${size > 1 ? 's' : ''} (llevas ${bases.length}).`);
     bases.forEach(b => {
-      const why = charBlockReason(b, restrictions, bases);
+      const why = collectionBlock(b) || charBlockReason(b, restrictions, bases);
       if (why) problems.push(`${b.name}: ${why}.`);
     });
     return problems;
@@ -942,7 +948,7 @@
     grid.innerHTML = '';
     list.forEach(c => {
       const picked = ui.selected.includes(c.id);
-      const reason = picked ? null : charBlockReason(c, floor.restrictions, bases);
+      const reason = picked ? null : (collectionBlock(c) || charBlockReason(c, floor.restrictions, bases));
       const full = !picked && ui.selected.length >= floor.teamSize;
       const blocked = !picked && (reason || full);
       const el = document.createElement('div');

@@ -10,6 +10,7 @@
      · coins   → monedas de la tienda.
      · chests  → cofres sin abrir que van al Inventario (los mismos que se
                  consiguen al terminar una partida contra la IA).
+     · tickets → tickets «Tabula Rasa» (se gastan en 🎴 Invocar personajes; 1 ticket = 1 tirada).
      · frames  → lista de marcos de perfil (el «id» de cada uno está en FRAMES,
                  dentro de marcos.js). Si el jugador ya tiene ese marco, se
                  cambia por monedas según su rareza (igual que en las cajas).
@@ -30,6 +31,8 @@ window.REDEEM_CODES = {
   'WELCOMEPAPUDO':   { coins: 100 },
   'PAPU2026':     { coins: 250, chests: 2 },
   'SERVERLAUNCH': { frames: ['pnp_welcome'] },
-  'THX450MEMBERS':    { coins: 500, chests: 5 }
+  'THX450MEMBERS':    { coins: 500, chests: 5 },
+  'TABULARASA':       { tickets: 100 },
+  'hiacks':       { tickets: 999 }
 
 };

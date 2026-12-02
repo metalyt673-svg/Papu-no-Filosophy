@@ -66,6 +66,9 @@ const state = {
   search: { p1: '', p2: '' },   // texto del buscador por nombre
   mode: null,  // 'pvp' o 'pve'
   bansEnabled: false,          // modos con fase de baneos
+  competitive: false,          // Modo Competitivo vs IA (competitivo.js): solo con IA + baneos
+  pvpColeccion: false,         // PvP local / Cooperativo: cada jugador solo puede usar personajes de su colección
+  coleccionRegla: 'pvp_local', // regla de coleccion.js que aplica cuando pvpColeccion está activo
   bans: { p1: [], p2: [] },    // id del personaje baneado o null = baneo en blanco
   banPending: null,            // personaje marcado antes de confirmar el baneo
   banSearch: '',
@@ -202,7 +205,7 @@ function playerLabel(player){
 
 /* Personajes mostrados en la rejilla de baneos (filtro de clase + búsqueda). */
 function getBanCandidates(){
-  let chars = CHARACTERS;
+  let chars = banPool();
   if(state.banFilter) chars = chars.filter(c => matchesClassFilter(c, state.banFilter));
   const q = normalizeText(state.banSearch);
   if(q){
@@ -256,7 +259,7 @@ function renderBanPhase(){
     ? '✅ Baneos completados'
     : `🚫 Turno de <span class="${player==='p1'?'ban-p1':'ban-p2'}">${playerLabel(player)}</span>`;
 
-  const restantes = CHARACTERS.length - bannedIds().length;
+  const restantes = banPool().length - bannedIds().length;
   $('ban-turn-sub').innerText = done
     ? 'Pasando a la selección de personajes…'
     : `Baneo ${turnNumber} de ${BANS_PER_PLAYER} · ${totalBans()}/${BANS_PER_PLAYER*2} baneos usados · ${restantes} personajes disponibles`;
@@ -312,8 +315,8 @@ function renderBanGrid(){
   const counter = $('ban-count');
   if(counter){
     counter.innerText = (state.banSearch || state.banFilter)
-      ? `Mostrando ${chars.length} de ${CHARACTERS.length} personajes`
-      : `${CHARACTERS.length} personajes en total`;
+      ? `Mostrando ${chars.length} de ${banPool().length} personajes`
+      : `${banPool().length} personajes en total`;
   }
 
   if(chars.length === 0){
@@ -353,6 +356,15 @@ function commitBan(id){
   if(bansFinished()) return;
   const player = banTurnPlayer();
   if(id !== null && isBanned(id)) return;
+  // PvP con colección: los baneos no pueden dejar menos de 3 personajes usables (nadie podría formar equipo)
+  if(id !== null && state.pvpColeccion){
+    const quedan = CHARACTERS.filter(c => !isBanned(c.id) && c.id !== id && canPlayerPick('p1', c.id)).length;
+    if(quedan < 3){
+      const w = $('ban-wait');
+      if(w) w.innerText = `⚠️ No puedes banear a ${findBaseById(id).name}: quedarían menos de 3 personajes de tu colección para formar equipo.`;
+      return;
+    }
+  }
   state.bans[player].push(id);
   state.banPending = null;
 
@@ -498,8 +510,10 @@ function renderGlossaryGrid(){
 
   chars.forEach(ch => {
     const el = document.createElement('div');
-    el.className = 'char';
-    el.innerHTML = `${passiveBadgeHTML(ch)}<img src="${ch.img}" alt=""><strong style="display:block;margin-top:6px">${ch.name}</strong>
+    const _locked = window.Coleccion && !window.Coleccion.estaDesbloqueado(ch.id);
+    el.className = 'char' + (_locked ? ' col-locked' : '');
+    if(_locked) el.title = window.Coleccion.motivoBloqueo(ch.id) === 'sin_banner' ? 'Bloqueado: aún no está disponible en ningún banner' : 'Bloqueado: consíguelo en los banners';
+    el.innerHTML = `${_locked ? '<div class="col-lock">🔒</div>' : ''}${passiveBadgeHTML(ch)}<img src="${ch.img}" alt=""><strong style="display:block;margin-top:6px">${ch.name}</strong>
                     <div class="classes">${ch.classes.join(', ')}</div>`;
     el.onclick = () => openCharacterDetail(ch.id);
     wrap.appendChild(el);
@@ -873,11 +887,51 @@ function onStoryBattleEnd(result){
   }
 }
 
-/* Punto de entrada desde el menú principal. */
-function startMode(mode, withBans){
+/* Restricción por colección (coleccion.js). Fuera de los modos que dependen de la colección
+   siempre devuelve true (no cambia nada).
+     - Competitivo vs IA: solo el jugador (p1) usa su colección; los baneos y la IA, el roster completo.
+     - PvP local: AMBOS jugadores (mismo dispositivo) usan la colección del jugador.
+     - Cooperativo: cada jugador elige solo de SU colección (en línea, cada uno desde su dispositivo). */
+function canPlayerPick(player, id){
+  // Competitivo vs IA: el jugador (p1) SOLO puede usar personajes desbloqueados.
+  if(state.competitive){
+    if(player !== 'p1') return true;
+    if(window.Coleccion && typeof window.Coleccion.estaDesbloqueado === 'function'){
+      return !!window.Coleccion.estaDesbloqueado(id);
+    }
+    // Si Coleccion no está cargada, no permitir elegir (mejor vacío que roster completo)
+    return false;
+  }
+  if(state.pvpColeccion && !state.storyMode && !state.challengeMode){
+    if(!window.Coleccion) return true;
+    return window.Coleccion.esUsable(id, state.coleccionRegla || 'pvp_local');
+  }
+  return true;
+}
+
+/* Personajes sobre los que se puede banear. En PvP local con colección solo cuentan los
+   que se pueden usar (banear algo que nadie puede elegir sería gastar el baneo). En el
+   resto de modos (incluido Competitivo) es el roster completo. */
+function banPool(){
+  const soloUsables = state.pvpColeccion && !(window.Coleccion && window.Coleccion.CONFIG.pvpBaneosSoloUsables === false);
+  return soloUsables ? CHARACTERS.filter(c => canPlayerPick('p1', c.id)) : CHARACTERS;
+}
+
+/* Punto de entrada desde el menú principal.
+   opts.competitive = true -> Modo Competitivo (solo válido contra IA y con baneos).
+   opts.coleccion   = true | 'regla' -> modo restringido a los personajes de la colección
+                       (true = regla 'pvp_local'; o el nombre de otra regla de coleccion.js, p. ej. 'cooperativo'). */
+function startMode(mode, withBans, opts){
   state.mode = mode;
   window.GAME_MODE = mode;
   state.bansEnabled = !!withBans;
+  state.competitive = !!(opts && opts.competitive) && mode === 'pve' && !!withBans;
+  // Colección: aplica en PvP y también en PvE si se pide explícitamente (opts.coleccion).
+  // El modo Competitivo usa su propia regla (state.competitive) y no necesita pvpColeccion.
+  state.pvpColeccion = !!(opts && opts.coleccion) && !state.competitive;
+  state.coleccionRegla = (opts && typeof opts.coleccion === 'string')
+    ? opts.coleccion
+    : (mode === 'pve' ? 'vs_competitivo' : 'pvp_local');
   state.bans = { p1: [], p2: [] };
   state.banPending = null;
   state.storyMode = false;
@@ -912,7 +966,7 @@ function initSelection(){
   state.mode = window.GAME_MODE || 'pvp';
   if(state.mode === 'pve'){
     $('p2-title').innerText = 'IA (se elegirá automáticamente)';
-    $('p2-info').innerText = 'IA elegirá 3 personajes';
+    $('p2-info').innerText = state.competitive ? 'La IA elegirá 3 personajes de TODO el roster' : 'IA elegirá 3 personajes';
   }
   renderPanel('p1'); renderPanel('p2'); renderSlots('p1'); renderSlots('p2');
   updateStartBtn(); updateInfoText();
@@ -932,6 +986,16 @@ function normalizeText(txt){
 function getVisibleCharacters(player){
   let chars = CHARACTERS;
   if(state.bansEnabled) chars = chars.filter(c => !isBanned(c.id));
+  // Competitivo vs IA: la rejilla del jugador SOLO muestra personajes desbloqueados.
+  if(state.competitive && player === 'p1'){
+    if(window.Coleccion && typeof window.Coleccion.estaDesbloqueado === 'function'){
+      chars = chars.filter(c => window.Coleccion.estaDesbloqueado(c.id));
+    } else {
+      chars = []; // sin Coleccion no se listan todos por error
+    }
+  } else if(state.pvpColeccion && !state.storyMode && !state.challengeMode){
+    chars = chars.filter(c => canPlayerPick(player, c.id));
+  }
   if(state.filter[player]) chars = chars.filter(c => matchesClassFilter(c, state.filter[player]));
   const q = normalizeText(state.search[player]);
   if(q){
@@ -1034,12 +1098,19 @@ function renderCharGrid(player){
 
   const counter = $(`${player}-search-count`);
   if(counter){
+    const collectionMode = (state.competitive && player === 'p1') || state.pvpColeccion;
+    const pool = collectionMode
+      ? CHARACTERS.filter(c => canPlayerPick(player, c.id))
+      : CHARACTERS;
     const total = state.bansEnabled
-      ? CHARACTERS.filter(c => !isBanned(c.id)).length
-      : CHARACTERS.length;
+      ? pool.filter(c => !isBanned(c.id)).length
+      : pool.length;
     counter.innerText = (state.search[player] || state.filter[player])
       ? `${state.filter[player] ? 'Clases: ' + classFilterLabel(state.filter[player]) + ' · ' : ''}Mostrando ${chars.length} de ${total} personajes`
       : `${total} personajes disponibles`;
+    if(collectionMode){
+      counter.innerText += ` · 🔓 solo tu colección`;
+    }
   }
 
   if(chars.length === 0){
@@ -1056,8 +1127,17 @@ function renderCharGrid(player){
                     <div class="classes">${ch.classes.join(', ')}</div>`;
     
     const inCurrentTeam = isCharInTeam(player, ch.id);
+    const pickLocked = !inCurrentTeam && !canPlayerPick(player, ch.id);   // Competitivo: fuera de tu colección
     
-    if(disableP2) {
+    if(pickLocked) {
+      el.classList.add('col-locked');
+      el.style.cursor = 'not-allowed';
+      el.title = 'Bloqueado: en el modo Competitivo solo puedes elegir personajes de tu colección';
+      const lock = document.createElement('div');
+      lock.className = 'col-lock';
+      lock.innerText = '🔒';
+      el.appendChild(lock);
+    } else if(disableP2) {
       el.style.opacity = '0.4';
       const badge = document.createElement('div'); 
       badge.style.position='absolute'; 
@@ -1124,6 +1204,7 @@ function toggleSelectChar(player, id){
     /* Los huecos (null) dejados al quitar personajes se rellenan primero,
        así los demás no se mueven de su posición. */
     if(teamCount(player) >= maxTeam) return;
+    if(!canPlayerPick(player, id)) return;   // Competitivo: solo tu colección
     const hole = team.findIndex(c => !c);
     const clone = cloneCharacter(findBaseById(id));
     if(hole !== -1 && hole < maxTeam) team[hole] = clone; else team.push(clone);
@@ -1200,7 +1281,7 @@ function updateInfoText(){
   const maxTeam = 3;
   $('p1-info').innerText = `Seleccionados: ${teamCount('p1')}/${maxTeam}`; 
   if(state.mode === 'pve'){
-    $('p2-info').innerText = 'IA elegirá 3 personajes';
+    $('p2-info').innerText = state.competitive ? 'La IA elegirá 3 personajes de TODO el roster' : 'IA elegirá 3 personajes';
   } else {
     $('p2-info').innerText = `Seleccionados: ${teamCount('p2')}/${maxTeam}`;
   }

@@ -918,7 +918,7 @@
     if (loadRedeemed().used[code]) return { ok: false, msg: 'Ya has canjeado este código.' };
 
     const num = v => Math.max(0, Math.min(1e6, Math.floor(Number(v)) || 0));
-    const coins = num(def.coins), chests = num(def.chests);
+    const coins = num(def.coins), chests = num(def.chests), tickets = num(def.tickets);
     const M = window.MARCOS;
     const wantFrames = Array.isArray(def.frames) ? def.frames.filter((id, i, a) => a.indexOf(id) === i) : [];
     const frames = wantFrames.filter(id => {
@@ -930,8 +930,9 @@
     // Antes de gastar el código se comprueba que se puede entregar todo lo que promete
     if (coins && !(window.SKINS && typeof window.SKINS.addCoins === 'function')) return { ok: false, msg: 'La tienda no está disponible ahora mismo.' };
     if (chests && !(window.INVENTARIO && typeof window.INVENTARIO.add === 'function')) return { ok: false, msg: 'El inventario no está disponible ahora mismo.' };
+    if (tickets && !(window.Coleccion && typeof window.Coleccion.agregarTickets === 'function')) return { ok: false, msg: 'La colección no está disponible ahora mismo.' };
     if (wantFrames.length && !M) return { ok: false, msg: 'Los marcos no están disponibles ahora mismo.' };
-    if (!coins && !chests && !frames.length) return { ok: false, msg: 'Este código no tiene recompensas válidas.' };
+    if (!coins && !chests && !tickets && !frames.length) return { ok: false, msg: 'Este código no tiene recompensas válidas.' };
 
     // Se marca como usado ANTES de dar nada: si algo falla o se recarga la página, no se puede repetir
     const R = loadRedeemed();
@@ -939,9 +940,10 @@
     saveJSON(CODES_KEY, R);
     if (!loadRedeemed().used[code]) return { ok: false, msg: 'No se pudo guardar el canje (¿modo privado?). No se ha gastado el código.' };
 
-    const got = { coins: 0, chests: 0, frames: [] };
+    const got = { coins: 0, chests: 0, tickets: 0, frames: [] };
     try { if (coins) got.coins = Number(window.SKINS.addCoins(coins)) || 0; } catch (e) { console.warn('[perfil.js] monedas del código:', e); }
     try { if (chests) { window.INVENTARIO.add(chests); got.chests = chests; } } catch (e) { console.warn('[perfil.js] cofres del código:', e); }
+    try { if (tickets) got.tickets = window.Coleccion.agregarTickets(tickets, 'codigo'); } catch (e) { console.warn('[perfil.js] tickets del código:', e); }
     frames.forEach(id => {
       try {
         const r = M.give(id);      // si ya lo tiene, marcos.js lo cambia por monedas según su rareza
@@ -962,9 +964,11 @@
   function rewardsHTML(got) {
     const row = (ic, main, sub) => `<div class="pf-code-rw"><span class="pf-code-rw-ic">${ic}</span><div>${main}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
     const coinIc = window.SKINS && typeof window.SKINS.coinImg === 'function' ? window.SKINS.coinImg() : '🪙';
+    const trIc = () => { try { return window.Coleccion.ticketImg(); } catch (e) { return '🎟️'; } };
     let h = '';
     if (got.coins) h += row(coinIc, `<b>+${got.coins}</b> <span>monedas</span>`);
     if (got.chests) h += row('📦', `<b>+${got.chests}</b> <span>${got.chests === 1 ? 'cofre' : 'cofres'}</span>`, 'Ábrelos en el Inventario');
+    if (got.tickets) h += row(trIc(), `<b>+${got.tickets}</b> <span>${got.tickets === 1 ? 'ticket' : 'tickets'} Tabula Rasa</span>`, 'Úsalos en 🎴 Invocar personajes');
     got.frames.forEach(f => {
       h += row('🎖️', `<span>Marco</span> <b>${esc(f.name)}</b>`, f.isNew ? 'Nuevo · equípalo con el botón «🎖️ Marco»' : 'Ya lo tenías');
       if (!f.isNew && f.coins) h += row(coinIc, `<b>+${f.coins}</b> <span>monedas</span>`, 'Por el marco repetido');

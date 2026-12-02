@@ -1812,5 +1812,8 @@
 "Ábrelos en el Inventario": "Open them in the Inventory",
 "Marco": "Frame",
 "Nuevo · equípalo con el botón «🎖️ Marco»": "New · equip it with the «🎖️ Frame» button",
-"Por el marco repetido": "For the duplicate frame"
+"Por el marco repetido": "For the duplicate frame",
+"Has gastado {0}": "You spent {0}",
+"Los personajes repetidos se han convertido en +{0}": "Duplicate characters were converted into +{0}",
+"Has canjeado {0} Face Icons {1} por +{2}": "You exchanged {0} Face Icons {1} for +{2}"
 } });

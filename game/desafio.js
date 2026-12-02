@@ -419,9 +419,13 @@
   function rewardFor(bossId, lvl, first) {
     const base = Object.assign({}, REWARD_DEFAULT, bossMeta(bossId).reward || {});
     const mult = REWARD_COINS_MULT[isThemeLevel(lvl) ? THEME_LEVEL.key : lvl] || 1;
+    // Tickets «Tabula Rasa» (coleccion.js): aquí es solo la previsión; la entrega real aplica el tope diario.
+    const key = isThemeLevel(lvl) ? THEME_LEVEL.key : lvl;
+    const tickets = (window.Coleccion && typeof window.Coleccion.ticketsDesafioBase === 'function')
+      ? window.Coleccion.ticketsDesafioBase(key, first) : 0;
     return first
-      ? { coins: Math.round(base.coins * mult), boxes: base.boxes }
-      : { coins: Math.round(base.coins * mult * REWARD_REPEAT_PCT), boxes: 0 };
+      ? { coins: Math.round(base.coins * mult), boxes: base.boxes, tickets }
+      : { coins: Math.round(base.coins * mult * REWARD_REPEAT_PCT), boxes: 0, tickets };
   }
 
   // Entrega la recompensa; si skins.js / inventario.js no están cargados, esa parte queda en 0.
@@ -435,6 +439,11 @@
       if (r.boxes > 0 && window.INVENTARIO && typeof window.INVENTARIO.add === 'function') window.INVENTARIO.add(r.boxes);
       else r.boxes = 0;
     } catch (e) { r.boxes = 0; }
+    try {
+      if (window.Coleccion && typeof window.Coleccion.ticketsDesafio === 'function') {
+        r.tickets = window.Coleccion.ticketsDesafio(isThemeLevel(lvl) ? THEME_LEVEL.key : lvl, first);   // aplica el tope diario de repeticiones
+      } else r.tickets = 0;
+    } catch (e) { r.tickets = 0; }
     return r;
   }
 
@@ -442,9 +451,11 @@
     try { const c = window.SKINS && window.SKINS.coinImg && window.SKINS.coinImg(); if (typeof c === 'string' && c) return c; } catch (e) { /* ignorar */ }
     return '🪙';
   }
+  const trImg = () => { try { return window.Coleccion.ticketImg(); } catch (e) { return '🎟️'; } };
   const rewardText = r => [
     r.coins > 0 ? `${coinIcon()} +${r.coins} monedas` : '',
-    r.boxes > 0 ? `📦 +${r.boxes} ${r.boxes === 1 ? 'caja' : 'cajas'}` : ''
+    r.boxes > 0 ? `📦 +${r.boxes} ${r.boxes === 1 ? 'caja' : 'cajas'}` : '',
+    r.tickets > 0 ? `${trImg()} +${r.tickets} ${r.tickets === 1 ? 'ticket' : 'tickets'} Tabula Rasa` : ''
   ].filter(Boolean).join(' · ');
 
   /* =========================================================
@@ -540,10 +551,15 @@
     return b;
   }
 
+  // Colección: solo desbloqueados (el Equipo temático usa roster fijo y queda exento)
+  const colLocked = (id, lvl) => !isThemeLevel(lvl) && !!window.Coleccion && !window.Coleccion.esUsable(id, 'desafio');
+
   function startChallenge(bossId, lvl, teamIds) {
     if (!bossBase(bossId)) { alert('Boss no encontrado: ' + bossId); return; }
     const heroBases = teamIds.map(baseHero).filter(Boolean);
     if (heroBases.length !== TEAM_SIZE) { alert(`Elige exactamente ${TEAM_SIZE} personajes.`); return; }
+    const bloqueados = heroBases.filter(h => colLocked(h.id, lvl));
+    if (bloqueados.length) { alert('Aún no tienes: ' + bloqueados.map(h => h.name).join(', ') + '.'); return; }
     if (isThemeLevel(lvl)) {
       const allowed = themeTeamFor(bossId);
       if (!heroBases.every(h => allowed.includes(h.id))) {
@@ -963,6 +979,7 @@
   function toggleHero(id) {
     const i = ui.selected.indexOf(id);
     if (i >= 0) ui.selected.splice(i, 1);
+    else if (colLocked(id, ui.level)) return;
     else if (ui.selected.length < TEAM_SIZE) ui.selected.push(id);
     renderTeamChips();
     renderHeroGrid();
@@ -978,8 +995,8 @@
       : CHARACTERS;
     const list = pool.filter(c => !q || norm(c.name).includes(q));
     grid.innerHTML = list.length ? list.map(c => `
-      <button class="ch-hero${ui.selected.includes(c.id) ? ' sel' : ''}" data-id="${esc(c.id)}">
-        ${imgOrFallback(c.img, c.name, '👤', 'ch-boss-fb')}
+      <button class="ch-hero${ui.selected.includes(c.id) ? ' sel' : ''}${colLocked(c.id, ui.level) ? ' locked' : ''}" data-id="${esc(c.id)}"${colLocked(c.id, ui.level) ? ' title="Bloqueado: aún no lo has conseguido"' : ''}>
+        ${colLocked(c.id, ui.level) ? '<span class="col-lock">🔒</span>' : ''}${imgOrFallback(c.img, c.name, '👤', 'ch-boss-fb')}
         <span>${esc(c.name)}</span>
       </button>`).join('') : '<div class="ch-sub">Sin resultados.</div>';
     wireImageFallbacks(grid);

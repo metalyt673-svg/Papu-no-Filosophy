@@ -371,7 +371,7 @@
   /* ---------- modos / final ---------- */
   const MODES = [
     ['menu-pve', '🤖', 'Jugador vs IA', 'Ideal para practicar solo: 3 contra 3 contra la IA. ¡Y al terminar consigues una caja 📦!'],
-    ['menu-pvp', '🧍‍♂️', 'Jugador vs Jugador', 'Dos personas en el mismo dispositivo, 3 contra 3.'],
+    ['menu-pvp', '🧍‍♂️', 'Jugador vs Jugador', 'Dos personas en el mismo dispositivo, 3 contra 3, solo con los personajes que hayas desbloqueado.'],
     ['menu-pve-ban', '🚫', 'Con baneos', 'Antes de elegir equipo, cada jugador veta 4 personajes. Disponible contra IA o contra otro jugador.'],
     ['menu-story', '📖', 'Modo Historia', '«Papu no Filosophy»: capítulos con diálogos y combates preparados.'],
     ['menu-desafio', '🏆', 'Desafío', 'Enfréntate a jefes con 3 dificultades que puedes rejugar.'],

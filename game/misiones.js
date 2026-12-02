@@ -83,14 +83,19 @@
   const tplById = id => TPLS.find(t => t.id === id);
 
   /* ---------------- recompensas ---------------- */
+  // Tickets «Tabula Rasa» (coleccion.js): toda misión da, además, tickets según su dificultad.
+  const ticketsFor = (tpl, goal) =>
+    (window.Coleccion && typeof window.Coleccion.ticketsMision === 'function') ? window.Coleccion.ticketsMision(tpl.val * goal) : 0;
+
   function makeReward(tpl, goal) {
     const pts = tpl.val * goal;
+    const tickets = ticketsFor(tpl, goal);
     const coins = k => Math.max(5, Math.round(pts * k / 5) * 5);
-    if (pts < 4) return { coins: coins(3.5), boxes: 0 };
+    if (pts < 4) return { coins: coins(3.5), boxes: 0, tickets };
     const r = Math.random();
-    if (r < 0.5) return { coins: coins(3.5), boxes: 0 };
-    if (r < 0.8) return { coins: 0, boxes: pts >= 8 ? 2 : 1 };
-    return { coins: coins(1.5), boxes: 1 };
+    if (r < 0.5) return { coins: coins(3.5), boxes: 0, tickets };
+    if (r < 0.8) return { coins: 0, boxes: pts >= 8 ? 2 : 1, tickets };
+    return { coins: coins(1.5), boxes: 1, tickets };
   }
 
   function newMission(excludeTpls) {
@@ -116,7 +121,11 @@
       if (on) onCount++;
       slots.push({
         uid: String(m.uid || uid()), tpl: m.tpl, goal, arg: n(m.arg), p: Math.min(goal, n(m.p)), on,
-        reward: { coins: n(m.reward && m.reward.coins), boxes: n(m.reward && m.reward.boxes) }
+        reward: {
+          coins: n(m.reward && m.reward.coins), boxes: n(m.reward && m.reward.boxes),
+          // Misiones guardadas antes de los tickets: se les calcula ahora
+          tickets: (m.reward && m.reward.tickets !== undefined) ? n(m.reward.tickets) : ticketsFor(tplById(m.tpl), goal)
+        }
       });
     });
     let changed = false;
@@ -183,10 +192,12 @@
   }
 
   /* ---------------- acciones ---------------- */
+  const trImg = () => { try { return window.Coleccion.ticketImg(); } catch (e) { return '🎟️'; } };
   function rewardText(r) {
     const parts = [];
     if (r.coins) parts.push(`${coinHTML()} +${fmt(r.coins)}`);
     if (r.boxes) parts.push(`📦 ×${r.boxes}`);
+    if (r.tickets) parts.push(`${trImg()} ×${r.tickets}`);
     return parts.join(' · ');
   }
 
@@ -198,8 +209,10 @@
     if (!m.on) return '';
     if (m.reward.coins && !(window.SKINS && typeof window.SKINS.addCoins === 'function')) return 'La tienda no está disponible ahora mismo para darte las monedas.';
     if (m.reward.boxes && !(window.INVENTARIO && typeof window.INVENTARIO.add === 'function')) return 'El inventario no está disponible ahora mismo para darte las cajas.';
+    if (m.reward.tickets && !(window.Coleccion && typeof window.Coleccion.agregarTickets === 'function')) return 'La colección no está disponible ahora mismo para darte los tickets.';
     if (m.reward.coins) window.SKINS.addCoins(m.reward.coins);
     if (m.reward.boxes) window.INVENTARIO.add(m.reward.boxes);
+    if (m.reward.tickets) window.Coleccion.agregarTickets(m.reward.tickets, 'mision');
     S.completed++;
     S.slots[i] = newMission(S.slots.filter((_, k) => k !== i).map(x => x.tpl));
     save();
@@ -256,6 +269,7 @@
     .mis-reward{flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:800;color:#fde047;
       background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.4);white-space:nowrap}
     .mis-reward img{width:18px;height:18px;vertical-align:middle}
+    .mis-reward img.tr-ico{width:32px;height:32px}
     .mis-act{flex:0 0 auto;display:flex;gap:8px}
     .mis-msg{min-height:18px;font-size:13px;color:#fcd34d;margin-top:8px}
     .mis-dot{position:absolute;top:-8px;left:-6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#052e16;
