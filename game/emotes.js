@@ -546,6 +546,22 @@
       return img ? (img.parentElement || img) : null;
     }
     if(side === 'boss') return null;
+    // 4v4: las cajas clásicas están ocultas; anclar a la carta del personaje activo del lado
+    try {
+      if (typeof state !== 'undefined' && state.mode4v4 && state.phase === 'battle') {
+        const idx = (state.activeIndex && typeof state.activeIndex[side] === 'number')
+          ? state.activeIndex[side] : 0;
+        let card = document.querySelector('.v4-card[data-k="' + side + '"][data-i="' + idx + '"]');
+        if (!card || (card.classList && card.classList.contains('dead'))) {
+          card = document.querySelector('.v4-card[data-k="' + side + '"]:not(.dead)');
+        }
+        if (!card) card = document.querySelector('.v4-card[data-k="' + side + '"]');
+        if (card) {
+          const r = card.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) return card;
+        }
+      }
+    } catch (e) { /* ok */ }
     return byId('fighter-box-' + side);
   }
 

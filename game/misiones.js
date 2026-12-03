@@ -338,18 +338,34 @@
   }
 
   function renderSection() {
-    const wrap = byId('inv-wrap');
-    if (!wrap) return;
+    // Solo pinta misiones dentro del host de la pestaña «Misiones»
+    const host = byId('mis-host');
+    if (!host) {
+      const orphan = byId('mis-section');
+      if (orphan && orphan.parentElement && orphan.parentElement.id !== 'mis-host') orphan.remove();
+      return;
+    }
     S = load();
     let sec = byId('mis-section');
     if (!sec) {
-      const hero = wrap.querySelector('.inv-hero');
-      if (!hero) return;                       // inventario aún no ha pintado su pantalla
       sec = document.createElement('div');
       sec.id = 'mis-section';
       sec.addEventListener('click', onSectionClick);
-      hero.insertAdjacentElement('afterend', sec);
     }
+    if (sec.parentElement !== host) host.appendChild(sec);
+    sec.innerHTML = sectionHTML();
+  }
+
+  function renderInto(el) {
+    if (!el) return renderSection();
+    S = load();
+    let sec = byId('mis-section');
+    if (!sec) {
+      sec = document.createElement('div');
+      sec.id = 'mis-section';
+      sec.addEventListener('click', onSectionClick);
+    }
+    if (sec.parentElement !== el) el.appendChild(sec);
     sec.innerHTML = sectionHTML();
   }
 
@@ -405,7 +421,7 @@
       const wrap = byId('inv-wrap');
       if (!wrap) { if (++tries < 20) setTimeout(attach, 300); return; }
       if (window.MutationObserver) {
-        new MutationObserver(() => { if (!byId('mis-section')) renderSection(); }).observe(wrap, { childList: true });
+        new MutationObserver(() => { if (byId('mis-host') && !byId('mis-section')) renderSection(); }).observe(wrap, { childList: true });
       }
       renderSection();
     })();
@@ -423,9 +439,11 @@
 
   // Depuración desde la consola: MISIONES.complete()  /  MISIONES.reset()
   window.MISIONES = {
+    claimable,
+    renderInto,
+    refresh: refreshAll,
     load: () => load(),
     complete() { S = load(); if (!activeCount()) S.slots.slice(0, MAX_ACTIVE).forEach(m => { m.on = true; }); S.slots.forEach(m => { if (m.on) m.p = m.goal; }); save(); refreshAll(); },
-    reset() { try { localStorage.removeItem(KEY); } catch (e) { /* ignorar */ } S = load(); refreshAll(); },
-    refresh: refreshAll
+    reset() { try { localStorage.removeItem(KEY); } catch (e) { /* ignorar */ } S = load(); refreshAll(); }
   };
 })();

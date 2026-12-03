@@ -116,12 +116,24 @@
     if (isCharmed(actor) && move.type === 'attack') return { charmed: true, move };
 
     // Cooperativo con jefe doble: el objetivo es el jefe marcado (🎯), no el «activo» (siempre el primero).
+    // 4v4: el objetivo es el personaje seleccionado en la rejilla (Modo4v4.V4.targetIdx).
     let single = getActive(enemyKey);
     try {
       const hook = window.COOP_HOOK;
       if (enemyKey === 'p2' && hook && hook.active && typeof hook.previewBoss === 'function' && state.teams.p2.length > 1) {
         const bi = hook.previewBoss();
         if (typeof bi === 'number' && state.teams.p2[bi]) single = state.teams.p2[bi];
+      }
+    } catch (e) { /* ignorar */ }
+    try {
+      if (state.mode4v4 && window.Modo4v4 && window.Modo4v4.V4) {
+        const idx = (owner === 'p1') ? window.Modo4v4.V4.targetIdx : window.Modo4v4.V4.aiTargetIdx;
+        const team = state.teams[enemyKey] || [];
+        if (typeof idx === 'number' && team[idx] && team[idx].hp > 0) single = team[idx];
+        else {
+          const fi = team.findIndex(c => c && c.hp > 0);
+          if (fi >= 0) single = team[fi];
+        }
       }
     } catch (e) { /* ignorar */ }
     let targets = move.aoe ? getAliveChars(enemyKey)
@@ -235,6 +247,20 @@
     };
     if (coBars.length) {
       est.rows.forEach(row => drawOn(coBars[state.teams.p2.indexOf(row.target)], row));
+      return;
+    }
+    // 4v4: sombra de daño sobre la barra de vida de cada carta afectada
+    if (typeof state !== 'undefined' && state.mode4v4) {
+      est.rows.forEach(row => {
+        const t = row.target;
+        if (!t) return;
+        const key = typeof getKeyOfTarget === 'function' ? getKeyOfTarget(t) : null;
+        if (!key) return;
+        const idx = (state.teams[key] || []).indexOf(t);
+        if (idx < 0) return;
+        const card = document.querySelector(`.v4-card[data-k="${key}"][data-i="${idx}"] .hp.v4-hp`);
+        drawOn(card, row);
+      });
       return;
     }
     const active = getActive(est.enemyKey);

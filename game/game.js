@@ -21,6 +21,52 @@ function gameRandom(){
 const DAMAGE_MULT = 0.7;
 const BASE_CRIT_CHANCE = 0.08;
 const SUDDEN_DEATH_TURN = 70;
+
+/* Iconos de stats / buffs (carpeta items/) */
+const STAT_ICON = {
+  hp: 'items/stat-Max_Hp.png',
+  atk: 'items/stat-Pattack.png',
+  def: 'items/stat-Defense.png',
+  spd: 'items/stat-Haste.png',
+  shield: 'items/stat-Critresist.png',
+  accuracy: 'items/stat-Accuracy.png',
+  crit: 'items/stat-Critrating.png',
+  critDmg: 'items/stat-Critdamage.png',
+  critResist: 'items/stat-Critresist.png',
+  dmgReduction: 'items/stat-Damage_Reduction_Rating.png',
+  penetration: 'items/stat-Penetration.png',
+  insight: 'items/stat-Insight.png',
+  matk: 'items/stat-Mattack.png',
+  // aliases de efectos
+  tempAtk: 'items/stat-Pattack.png',
+  tempDef: 'items/stat-Defense.png',
+  tempSpd: 'items/stat-Haste.png',
+  accuracyUp: 'items/stat-Accuracy.png',
+  accuracyDown: 'items/stat-Accuracy.png',
+  healReduction: 'items/stat-Max_Hp.png',
+  reflectDamage: 'items/stat-Critresist.png',
+  lifesteal: 'items/stat-Max_Hp.png',
+  critChance: 'items/stat-Critrating.png'
+};
+function statIconSrc(key){
+  if(key == null) return null;
+  const k = String(key);
+  if(STAT_ICON[k]) return STAT_ICON[k];
+  const low = k.toLowerCase();
+  if(STAT_ICON[low]) return STAT_ICON[low];
+  // debuffs usan stat: 'atk'|'def'|'spd'
+  if(low === 'attack') return STAT_ICON.atk;
+  if(low === 'defense') return STAT_ICON.def;
+  if(low === 'speed') return STAT_ICON.spd;
+  return null;
+}
+function statIconHtml(key, px){
+  const src = statIconSrc(key);
+  if(!src) return '';
+  const s = px || 14;
+  return `<img class="stat-ico" src="${src}" alt="" width="${s}" height="${s}" style="width:${s}px;height:${s}px;object-fit:contain;vertical-align:-3px;margin-right:3px;display:inline-block">`;
+}
+
 const SUDDEN_DEATH_TURN_CHALLENGE = 100; // Modo Desafío (desafio.js): muerte súbita más tardía
 
 const CLASSES = [
@@ -66,7 +112,9 @@ const state = {
   search: { p1: '', p2: '' },   // texto del buscador por nombre
   mode: null,  // 'pvp' o 'pve'
   bansEnabled: false,          // modos con fase de baneos
+  bansPerPlayer: 4,             // nº de baneos por jugador (4v4 ban = 5)
   competitive: false,          // Modo Competitivo vs IA (competitivo.js): solo con IA + baneos
+  mode4v4: false,              // Modo 4v4 (modo4v4.js): 4 titulares, orden por SPD
   pvpColeccion: false,         // PvP local / Cooperativo: cada jugador solo puede usar personajes de su colección
   coleccionRegla: 'pvp_local', // regla de coleccion.js que aplica cuando pvpColeccion está activo
   bans: { p1: [], p2: [] },    // id del personaje baneado o null = baneo en blanco
@@ -191,11 +239,14 @@ function isCharInTeam(player, id){
    4 baneos por jugador (8 en total), por turnos alternos.
    Se puede gastar un turno sin banear a nadie: "baneo en blanco".
    ========================================================= */
-const BANS_PER_PLAYER = 4;
+const BANS_PER_PLAYER_DEFAULT = 4;
+function bansPerPlayer(){
+  return (typeof state !== 'undefined' && state.bansPerPlayer > 0) ? state.bansPerPlayer : BANS_PER_PLAYER_DEFAULT;
+}
 
 function totalBans(){ return state.bans.p1.length + state.bans.p2.length; }
 function banTurnPlayer(){ return totalBans() % 2 === 0 ? 'p1' : 'p2'; }
-function bansFinished(){ return totalBans() >= BANS_PER_PLAYER * 2; }
+function bansFinished(){ return totalBans() >= bansPerPlayer() * 2; }
 function isBanned(id){ return state.bans.p1.includes(id) || state.bans.p2.includes(id); }
 function isAiBanner(player){ return state.mode === 'pve' && player === 'p2'; }
 function bannedIds(){ return state.bans.p1.concat(state.bans.p2).filter(Boolean); }
@@ -262,7 +313,7 @@ function renderBanPhase(){
   const restantes = banPool().length - bannedIds().length;
   $('ban-turn-sub').innerText = done
     ? 'Pasando a la selección de personajes…'
-    : `Baneo ${turnNumber} de ${BANS_PER_PLAYER} · ${totalBans()}/${BANS_PER_PLAYER*2} baneos usados · ${restantes} personajes disponibles`;
+    : `Baneo ${turnNumber} de ${bansPerPlayer()} · ${totalBans()}/${bansPerPlayer()*2} baneos usados · ${restantes} personajes disponibles`;
 
   renderBanSlots('p1');
   renderBanSlots('p2');
@@ -283,7 +334,7 @@ function renderBanSlots(player){
   const cont = $(`ban-${player}-slots`);
   if(!cont) return;
   cont.innerHTML = '';
-  for(let i = 0; i < BANS_PER_PLAYER; i++){
+  for(let i = 0; i < bansPerPlayer(); i++){
     const slot = document.createElement('div');
     slot.className = 'ban-slot';
     const entry = state.bans[player][i];
@@ -535,7 +586,7 @@ function openCharacterDetail(id){
 
   const statsHtml = ['hp','atk','def','spd'].map(stat => `
     <div class="glossary-stat">
-      <span class="stat-label">${stat.toUpperCase()}</span>
+      <span class="stat-label">${statIconHtml(stat, 20)}${stat.toUpperCase()}</span>
       <span class="stat-value">${ch[stat]}</span>
     </div>`).join('');
 
@@ -925,6 +976,7 @@ function startMode(mode, withBans, opts){
   state.mode = mode;
   window.GAME_MODE = mode;
   state.bansEnabled = !!withBans;
+  state.bansPerPlayer = (opts && opts.bansPerPlayer > 0) ? opts.bansPerPlayer : BANS_PER_PLAYER_DEFAULT;
   state.competitive = !!(opts && opts.competitive) && mode === 'pve' && !!withBans;
   // Colección: aplica en PvP y también en PvE si se pide explícitamente (opts.coleccion).
   // El modo Competitivo usa su propia regla (state.competitive) y no necesita pvpColeccion.
@@ -935,6 +987,7 @@ function startMode(mode, withBans, opts){
   state.bans = { p1: [], p2: [] };
   state.banPending = null;
   state.storyMode = false;
+  state.mode4v4 = false;  // se reactiva en modo4v4.js si aplica
   state.teams.p1 = [];
   state.teams.p2 = [];
   state.phase = 'select';
@@ -1291,10 +1344,36 @@ function updateInfoText(){
 function updateArena(){
   ['p1','p2'].forEach(p=>{
     const team = state.teams[p]; const idx = state.activeIndex[p]; const active = team[idx];
-    const imgEl = $(`fighter-img-${p}`); const hpBar = $(`hpbar-${p}`).querySelector('i');
-    if(!active){ imgEl.src=''; hpBar.style.width='0%'; $(`stats-${p}`).innerHTML = '<small>Sin personaje</small>'; return; }
+    const imgEl = $(`fighter-img-${p}`);
+    const hpBarEl = $(`hpbar-${p}`);
+    const hpBar = hpBarEl ? hpBarEl.querySelector('i') : null;
+    const shBarEl = $(`shbar-${p}`);
+    const shBar = shBarEl ? shBarEl.querySelector('i') : null;
+    if(!active){
+      if(imgEl) imgEl.src='';
+      if(hpBar) hpBar.style.width='0%';
+      if(shBarEl){ shBarEl.classList.remove('on'); if(shBar) shBar.style.width='0%'; }
+      $(`stats-${p}`).innerHTML = '<small>Sin personaje</small>';
+      return;
+    }
     imgEl.classList.toggle('inv-glow', isInvulnerable(active));
-    imgEl.src = active.img; const percent = Math.max(0, Math.round((active.hp / active.maxHp) * 100)); hpBar.style.width = percent + '%';
+    imgEl.src = active.img;
+    const percent = Math.max(0, Math.round((active.hp / active.maxHp) * 100));
+    if(hpBar) hpBar.style.width = percent + '%';
+    // Barra de escudo (azul) encima de la vida; proporción respecto a maxHp
+    const sh = Math.max(0, Number(active.shield) || 0);
+    if(shBarEl && shBar){
+      if(sh > 0 && active.maxHp > 0){
+        const shPct = Math.max(0, Math.min(100, Math.round(100 * sh / active.maxHp)));
+        shBar.style.width = shPct + '%';
+        shBarEl.classList.add('on');
+        shBarEl.title = `Escudo: ${sh}`;
+      }else{
+        shBar.style.width = '0%';
+        shBarEl.classList.remove('on');
+        shBarEl.title = '';
+      }
+    }
     
     let stunIndicator = active.stunned > 0 ? ` 😵 STUN(${active.stunned})` : '';
     const counterFx = getSpecialEffect(active, 'counter');
@@ -1328,12 +1407,8 @@ function updateArena(){
         }).join(' ')}`
       : '';
 
-    let debuffIndicator = Array.isArray(active.debuffEffects) && active.debuffEffects.length
-      ? ` · ${active.debuffEffects.map(d => `⬇️${d.stat.toUpperCase()}-${d.value}(${d.remaining})`).join(' ')}`
-      : '';
-
     const invFx = getSpecialEffect(active, 'invulnerable');
-    const invIndicator = invFx ? ` · <span class="inv-tag">🛡️✨ INVULNERABLE(${invFx.remaining})</span>` : '';
+    const invIndicator = invFx ? ` <span class="inv-tag">🛡️✨ INVULNERABLE(${invFx.remaining})</span>` : '';
 
     const accMod = getAccuracyModifier(active);
     const accIndicator = accMod !== 0 ? ` · ${accMod > 0 ? '🎯+' : '👁️‍🗨️'}${accMod}% PRE` : '';
@@ -1344,8 +1419,42 @@ function updateArena(){
       ? (reviveChancePct > 0 ? ` · ✨ Revivir: ${reviveChancePct}%` : ' · ✨ Revivir: agotado')
       : '';
 
+    // Stat base: valor efectivo + delta neto vs base (buffs/debuffs ya aplicados en el total)
+    const fmtStat = (key, label) => {
+      const base = Number(active[key]) || 0;
+      const eff = getEffectiveStat(active, key);
+      const delta = eff - base;
+      const deltaHtml = delta === 0
+        ? ''
+        : ` <span class="stat-delta ${delta > 0 ? 'up' : 'down'}">(${delta > 0 ? '+' : ''}${delta})</span>`;
+      return `${statIconHtml(key, 13)}<b>${label}</b>:${eff}${deltaHtml}`;
+    };
+
+    const debuffLine = Array.isArray(active.debuffEffects) && active.debuffEffects.length
+      ? active.debuffEffects.map(d =>
+          `${statIconHtml(d.stat, 12)}${String(d.stat || '').toUpperCase()} -${d.value} <span class="fx-turns">(${d.remaining})</span>`
+        ).join(' · ')
+      : '';
+
+    const buffLine = Array.isArray(active.tempEffects) && active.tempEffects.length
+      ? active.tempEffects.map(e => {
+          const key = e.type || '';
+          const lab = key === 'tempAtk' ? 'ATK' : key === 'tempDef' ? 'DEF' : key === 'tempSpd' ? 'SPD' : key;
+          const sign = (e.value || 0) >= 0 ? '+' : '';
+          return `${statIconHtml(key, 12)}${lab} ${sign}${e.value} <span class="fx-turns">(${e.remaining})</span>`;
+        }).join(' · ')
+      : '';
+
+    const otherLine = [stunIndicator, invIndicator, statusIndicator, controlIndicator, accIndicator, reviveIndicator]
+      .filter(Boolean).join('').replace(/^\s*·\s*/, '');
+
     $(`stats-${p}`).innerHTML =
-      `<small>HP: ${active.hp}/${active.maxHp} · Escudo: ${active.shield} · ATK:${getEffectiveStat(active,'atk')} DEF:${getEffectiveStat(active,'def')} SPD:${getEffectiveStat(active,'spd')}${stunIndicator}${invIndicator}${statusIndicator}${controlIndicator}${debuffIndicator}${accIndicator}${reviveIndicator}</small>`;
+      `<div class="fx-stats">
+        <div class="fx-stats-base">${statIconHtml('hp',13)}HP: ${active.hp}/${active.maxHp} · ${statIconHtml('shield',13)}Escudo: ${active.shield || 0} · ${fmtStat('atk','ATK')} · ${fmtStat('def','DEF')} · ${fmtStat('spd','SPD')}</div>
+        ${debuffLine ? `<div class="fx-stats-debuffs">${debuffLine}</div>` : ''}
+        ${buffLine ? `<div class="fx-stats-buffs">${buffLine}</div>` : ''}
+        ${otherLine ? `<div class="fx-stats-other">${otherLine}</div>` : ''}
+      </div>`;
   });
   renderSlots('p1'); renderSlots('p2'); renderMovesArea();
 }
@@ -3640,6 +3749,9 @@ window.addEventListener('load', ()=>{ setupBanUI(); setupGlossaryUI(); setupStor
 
 window._state = state;
 window.startMode = startMode;
+window.statIconHtml = statIconHtml;
+window.statIconSrc = statIconSrc;
+window.STAT_ICON = STAT_ICON;
 window.commitBan = commitBan;
 window.openGlossary = openGlossary;
 window.openStoryMode = openStoryMode;

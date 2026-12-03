@@ -34,7 +34,7 @@
 (function () {
   'use strict';
 
-  const VERSION = 1;
+  const VERSION = 2;
   const PEER_SOURCES = [
     'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
     'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'
@@ -54,7 +54,7 @@
   const MP = {
     active: false, role: null, isHost: false,
     peer: null, conn: null, code: '',
-    bans: false, seed: 0,
+    bans: false, seed: 0, teamSize: 3, bansPerPlayer: 4,
     nick: { me: 'Jugador', opp: 'Rival' },
     ready: { me: false, opp: false },
     started: false, oppTeamIds: null, oppSkins: {},
@@ -77,6 +77,41 @@
     specDone: false, specResync: false
   };
   const MAX_SPECTATORS = 8;
+
+  function teamSize() {
+    return (MP.teamSize === 4) ? 4 : 3;
+  }
+  function applyFormatToState() {
+    const n = teamSize();
+    const withBans = !!MP.bans;
+    const bansN = withBans ? (n === 4 ? 5 : (MP.bansPerPlayer > 0 ? MP.bansPerPlayer : 4)) : 4;
+    state.bansPerPlayer = bansN;
+    state.mode4v4 = (n === 4);
+    if (n === 4) {
+      try {
+        if (window.Modo4v4 && window.Modo4v4.V4) {
+          window.Modo4v4.V4.active = true;
+          window.Modo4v4.V4.onlyUnlocked = true; // colección multijugador
+          window.Modo4v4.V4.withBans = withBans;
+        }
+      } catch (e) { /* ok */ }
+    } else {
+      try {
+        if (window.Modo4v4 && window.Modo4v4.V4) window.Modo4v4.V4.active = false;
+      } catch (e) { /* ok */ }
+    }
+    // Forzar reglas de selección 4v4
+    if (typeof window.renderSlots === 'function') {
+      try { window.renderSlots('p1'); window.renderSlots('p2'); } catch (e) { /* ok */ }
+    }
+    if (typeof window.updateInfoText === 'function') {
+      try { window.updateInfoText(); } catch (e) { /* ok */ }
+    }
+    if (typeof window.updateStartBtn === 'function') {
+      try { window.updateStartBtn(); } catch (e) { /* ok */ }
+    }
+  }
+
   const oppRole = () => (MP.role === 'p1' ? 'p2' : 'p1');
   const nickOf = p => (MP.spectator ? MP.pn[p] : (p === MP.role ? MP.nick.me : MP.nick.opp));
   const avatarOf = p => (MP.spectator ? MP.pa[p] : (p === MP.role ? MP.avatar.me : MP.avatar.opp));
@@ -274,7 +309,7 @@
     updateSpecBadge();
   }
   function sendConfigToSpec(conn) {
-    sendTo(conn, { t: 'sconfig', bans: MP.bans, seed: MP.seed,
+    sendTo(conn, { t: 'sconfig', bans: MP.bans, seed: MP.seed, teamSize: teamSize(), bansPerPlayer: MP.bansPerPlayer || (teamSize()===4?5:4),
       pn: { p1: MP.nick.me, p2: MP.nick.opp }, pa: { p1: MP.avatar.me, p2: MP.avatar.opp } });
   }
 
@@ -374,9 +409,46 @@
     MP.leaving = false;
   }
 
-  function showChoose() {
+  function hideAllSteps() {
+    ['mp-step-format','mp-step-bans','mp-step-choose','mp-step-wait'].forEach(id => {
+      const el = byId(id); if (el) el.style.display = 'none';
+    });
+  }
+  function showFormat() {
+    hideAllSteps();
+    byId('mp-step-format').style.display = '';
+  }
+  function showBansStep() {
+    hideAllSteps();
+    byId('mp-step-bans').style.display = '';
+    const n = teamSize();
+    byId('mp-fmt-label').textContent = `(${n}v${n})`;
+    byId('mp-ban-hint').textContent = n === 4
+      ? 'En 4v4 con bans: 5 baneos por jugador.'
+      : 'En 3v3 con bans: 4 baneos por jugador.';
+  }
+  function showRoomStep() {
+    hideAllSteps();
     byId('mp-step-choose').style.display = '';
+    const n = teamSize();
+    const bansTxt = MP.bans ? (` · ${n === 4 ? 5 : 4} bans`) : ' · sin bans';
+    byId('mp-summary').textContent = `(${n}v${n}${bansTxt})`;
+    if (byId('mp-bans')) byId('mp-bans').checked = !!MP.bans;
+  }
+  function showChoose() {
+    // compat: volver al paso de sala si ya hay formato, si no al formato
     byId('mp-step-wait').style.display = 'none';
+    if (MP.teamSize === 3 || MP.teamSize === 4) showRoomStep();
+    else showFormat();
+  }
+  function pickFormat(n) {
+    MP.teamSize = (n === 4) ? 4 : 3;
+    showBansStep();
+  }
+  function pickBans(withBans) {
+    MP.bans = !!withBans;
+    MP.bansPerPlayer = MP.bans ? (teamSize() === 4 ? 5 : 4) : 4;
+    showRoomStep();
   }
 
   function failLobby(msg) {
@@ -390,7 +462,9 @@
     const nick = cleanNick(byId('mp-nick').value) || 'Jugador';
     saveNick(nick);
     MP.nick.me = nick;
-    MP.bans = !!byId('mp-bans').checked;
+    // MP.teamSize / MP.bans ya elegidos en el asistente
+    if (byId('mp-bans')) MP.bans = !!byId('mp-bans').checked;
+    MP.bansPerPlayer = MP.bans ? (teamSize() === 4 ? 5 : 4) : 4;
     MP.isHost = true; MP.role = 'p1';
     setStatus('Conectando con el servidor de salas…');
     try { await loadPeerLib(); } catch (e) { return failLobby(e.message); }
@@ -489,7 +563,7 @@
         MP.avatar.opp = typeof msg.avatar === 'string' ? msg.avatar.slice(0, 80) : null;
         if (MP.isHost && !MP.active) {
           MP.seed = randomSeed();
-          send({ t: 'config', bans: MP.bans, seed: MP.seed });
+          send({ t: 'config', bans: MP.bans, seed: MP.seed, teamSize: teamSize(), bansPerPlayer: MP.bansPerPlayer || (teamSize()===4?5:4) });
           beginSetup();
         }
         return;
@@ -497,11 +571,13 @@
         if (MP.isHost) return;
         MP.bans = !!msg.bans;
         MP.seed = msg.seed >>> 0;
+        MP.teamSize = (msg.teamSize === 4) ? 4 : 3;
+        MP.bansPerPlayer = (msg.bansPerPlayer > 0) ? msg.bansPerPlayer : (MP.teamSize === 4 && MP.bans ? 5 : 4);
         beginSetup();
         return;
       case 'team':
         if (!Array.isArray(msg.ids)) return;
-        MP.oppTeamIds = msg.ids.slice(0, 3).map(String);
+        MP.oppTeamIds = msg.ids.slice(0, teamSize()).map(String);
         MP.oppSkins = {};
         if (msg.skins && typeof msg.skins === 'object') {
           MP.oppTeamIds.forEach(id => { if (typeof msg.skins[id] === 'string') MP.oppSkins[id] = msg.skins[id].slice(0, 80); });
@@ -587,11 +663,14 @@
     hideEndUi();
     state.moveLock = false;
     window.GAME_MODE = 'pvp';
-    window.startMode('pvp', MP.bans);
+    const bansN = MP.bans ? (teamSize() === 4 ? 5 : (MP.bansPerPlayer > 0 ? MP.bansPerPlayer : 4)) : 4;
+    MP.bansPerPlayer = bansN;
+    window.startMode('pvp', MP.bans, { coleccion: 'multijugador', bansPerPlayer: bansN });
+    applyFormatToState();
     renderVsBanner();
     startTurnTimerLoop();
     MP.timer.key = null; MP.timer.firedKey = null;
-    safeLog(`🌐 Partida online: ${esc(nickOf('p1'))} (J1) contra ${esc(nickOf('p2'))} (J2).`);
+    safeLog(`🌐 Online ${teamSize()}v${teamSize()}${MP.bans ? ' · bans ' + bansN : ''}: ${esc(nickOf('p1'))} (J1) contra ${esc(nickOf('p2'))} (J2).`);
   }
 
   function applySelectionUI() {
@@ -623,7 +702,7 @@
   function tryStartBattle() {
     if (MP.started || !MP.ready.me || !MP.ready.opp || !MP.oppTeamIds) return;
     const ids = MP.oppTeamIds;
-    const valid = ids.length === 3 && new Set(ids).size === 3 &&
+    const valid = ids.length === teamSize() && new Set(ids).size === teamSize() &&
       ids.every(id => findBaseById(id) && (!MP.bans || !isBanned(id)));
     if (!valid) { showInfoBanner('⚠️ El rival envió un equipo no válido. Se cancela la partida.'); return leaveMatch(); }
     state.teams[oppRole()] = ids.map(id => {
@@ -866,7 +945,7 @@
   function maybeRematch() {
     if (!MP.isHost || !MP.rematch.me || !MP.rematch.opp) return;
     MP.seed = randomSeed();
-    send({ t: 'config', bans: MP.bans, seed: MP.seed });
+    send({ t: 'config', bans: MP.bans, seed: MP.seed, teamSize: teamSize(), bansPerPlayer: MP.bansPerPlayer || (teamSize()===4?5:4) });
     beginSetup();
   }
 
@@ -925,7 +1004,7 @@
       const b = byId('startBtn');
       if (!b) return;
       if (MP.spectator) { b.style.display = 'none'; return; }
-      b.disabled = !(state.teams[MP.role].length === 3) || MP.ready.me || state.phase !== 'select';
+      b.disabled = !(state.teams[MP.role].length === teamSize()) || MP.ready.me || state.phase !== 'select';
       b.innerText = MP.ready.me ? 'Esperando al rival…' : 'Estoy listo ✔';
     };
     W.startBattle = function () {
@@ -934,6 +1013,14 @@
       if (MP.started || state.phase !== 'select') return;
       const mine = state.teams[MP.role];
       if (mine.length !== 3 || MP.ready.me) return;
+      // Solo personajes desbloqueados de TU colección
+      if (window.Coleccion && typeof window.Coleccion.estaDesbloqueado === 'function') {
+        const locked = mine.filter(c => !window.Coleccion.estaDesbloqueado(c.id));
+        if (locked.length) {
+          showInfoBanner('⚠️ Solo puedes usar personajes desbloqueados de tu colección.');
+          return;
+        }
+      }
       MP.ready.me = true;
       const skins = {};
       mine.forEach(c => {
@@ -1128,6 +1215,8 @@
     MP.active = true; MP.spectator = true; MP.role = 'spec';
     installPatches();
     MP.bans = !!cfg.bans; MP.seed = cfg.seed >>> 0;
+    MP.teamSize = (cfg.teamSize === 4) ? 4 : 3;
+    MP.bansPerPlayer = (cfg.bansPerPlayer > 0) ? cfg.bansPerPlayer : (MP.teamSize === 4 && MP.bans ? 5 : 4);
     MP.pn = { p1: cleanNick(cfg.pn && cfg.pn.p1) || 'Jugador 1', p2: cleanNick(cfg.pn && cfg.pn.p2) || 'Jugador 2' };
     MP.pa = { p1: cfg.pa && typeof cfg.pa.p1 === 'string' ? cfg.pa.p1.slice(0, 80) : null,
               p2: cfg.pa && typeof cfg.pa.p2 === 'string' ? cfg.pa.p2.slice(0, 80) : null };
@@ -1142,11 +1231,13 @@
     hideEndUi();
     state.moveLock = false;
     window.GAME_MODE = 'pvp';
-    window.startMode('pvp', MP.bans);
+    const bansN = MP.bans ? (teamSize() === 4 ? 5 : (MP.bansPerPlayer > 0 ? MP.bansPerPlayer : 4)) : 4;
+    window.startMode('pvp', MP.bans, { coleccion: 'multijugador', bansPerPlayer: bansN });
+    applyFormatToState();
     renderVsBanner();
     startTurnTimerLoop();
     MP.timer.key = null; MP.timer.firedKey = null;
-    safeLog(`👁 Estás viendo la partida como espectador: ${esc(nickOf('p1'))} (J1) contra ${esc(nickOf('p2'))} (J2).`);
+    safeLog(`👁 Espectador ${teamSize()}v${teamSize()}: ${esc(nickOf('p1'))} (J1) contra ${esc(nickOf('p2'))} (J2).`);
   }
 
   async function specDrain() {
@@ -1184,7 +1275,7 @@
     if (MP.started) return;
     await waitFor(() => state.phase === 'select' && byId('game-root') && byId('game-root').style.display !== 'none', 8000);
     const build = p => {
-      const ids = msg.ids && Array.isArray(msg.ids[p]) ? msg.ids[p].slice(0, 3).map(String) : [];
+      const ids = msg.ids && Array.isArray(msg.ids[p]) ? msg.ids[p].slice(0, teamSize()).map(String) : [];
       const skins = msg.skins && msg.skins[p] && typeof msg.skins[p] === 'object' ? msg.skins[p] : {};
       return ids.map(id => {
         const base = findBaseById(id);
@@ -1285,21 +1376,37 @@
       s.innerHTML = `
         <div class="menu-card mp-card">
           <h2>🌐 Multijugador online</h2>
-          <p class="small">Partida 1 contra 1 por internet. Uno crea la sala y el otro entra con el código.</p>
+          <p class="small">1 contra 1 por internet. Elige formato, bans y luego crea, únete o espectea.</p>
           <label class="small" for="mp-nick">Tu nombre</label>
           <input id="mp-nick" type="text" maxlength="16" placeholder="Jugador" autocomplete="off">
-          <div id="mp-step-choose">
-            <label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0">
-              <input id="mp-bans" type="checkbox"> Con fase de baneos (4 por jugador)
-            </label>
+
+          <div id="mp-step-format">
+            <div class="small" style="margin:8px 0 6px;font-weight:700">1 · Formato</div>
+            <button id="mp-fmt-3" class="menu-btn">⚔️ Modo 3v3</button>
+            <button id="mp-fmt-4" class="menu-btn">4️⃣ Modo 4v4</button>
+          </div>
+
+          <div id="mp-step-bans" style="display:none">
+            <div class="small" style="margin:8px 0 6px;font-weight:700">2 · Baneos <span id="mp-fmt-label"></span></div>
+            <button id="mp-ban-no" class="menu-btn">Sin baneos</button>
+            <button id="mp-ban-yes" class="menu-btn">Con baneos</button>
+            <div class="small" id="mp-ban-hint" style="margin-top:6px;opacity:.8"></div>
+            <button id="mp-back-format" class="class-btn" style="margin-top:8px">⬅ Cambiar formato</button>
+          </div>
+
+          <div id="mp-step-choose" style="display:none">
+            <div class="small" style="margin:8px 0 6px;font-weight:700">3 · Sala <span id="mp-summary"></span></div>
+            <input id="mp-bans" type="checkbox" style="display:none">
             <button id="mp-create" class="menu-btn">➕ Crear sala</button>
             <div class="mp-row" style="margin-top:8px">
               <input id="mp-code" type="text" maxlength="5" placeholder="CÓDIGO" autocomplete="off" style="text-transform:uppercase;text-align:center;letter-spacing:.2em">
               <button id="mp-join" class="menu-btn" style="margin:0;white-space:nowrap">🔗 Unirse</button>
             </div>
             <button id="mp-spectate" class="menu-btn" style="margin-top:8px">👁 Ver como espectador</button>
-            <div class="small" style="margin-top:4px;opacity:.75">Escribe el código de una sala en marcha para mirar la partida sin poder jugar.</div>
+            <div class="small" style="margin-top:4px;opacity:.75">Para unirse o espectear solo necesitas el código (el anfitrión define formato y bans).</div>
+            <button id="mp-back-bans" class="class-btn" style="margin-top:8px">⬅ Cambiar bans</button>
           </div>
+
           <div id="mp-step-wait" style="display:none">
             <div class="small">Código de sala</div>
             <div id="mp-code-show" class="mp-code"></div>
@@ -1316,6 +1423,12 @@
       byId('mp-join').addEventListener('click', joinRoom);
       byId('mp-spectate').addEventListener('click', spectateRoom);
       byId('mp-back').addEventListener('click', closeLobby);
+      byId('mp-fmt-3').addEventListener('click', () => pickFormat(3));
+      byId('mp-fmt-4').addEventListener('click', () => pickFormat(4));
+      byId('mp-ban-no').addEventListener('click', () => pickBans(false));
+      byId('mp-ban-yes').addEventListener('click', () => pickBans(true));
+      byId('mp-back-format').addEventListener('click', showFormat);
+      byId('mp-back-bans').addEventListener('click', showBansStep);
       byId('mp-copy').addEventListener('click', () => {
         const code = MP.code;
         try { navigator.clipboard.writeText(code); setStatus('Código copiado.'); }
@@ -1358,7 +1471,10 @@
     byId('main-menu').style.display = 'none';
     byId('mp-screen').style.display = 'flex';
     byId('mp-nick').value = cleanNick(myProfile().name) || loadNick() || MP.nick.me || '';
-    showChoose();
+    MP.teamSize = 3;
+    MP.bans = false;
+    MP.bansPerPlayer = 4;
+    showFormat();
     setStatus('');
   }
 

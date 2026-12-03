@@ -54,7 +54,8 @@
     { id: 'pve',     icon: '🤖',   name: 'Jugador vs IA',               vsIA: true  },
     { id: 'pve-ban', icon: '🚫🤖', name: 'Jugador vs IA · baneos',      vsIA: true  },
     { id: 'pvp',     icon: '🧍',   name: 'Jugador vs Jugador',          vsIA: false },
-    { id: 'pvp-ban', icon: '🚫',   name: 'Jugador vs Jugador · baneos', vsIA: false }
+    { id: 'pvp-ban', icon: '🚫',   name: 'Jugador vs Jugador · baneos', vsIA: false },
+    { id: 'comp',    icon: '🏅',   name: 'Competitivo vs IA',           vsIA: true  }
   ];
 
   /* rgb separado para poder usar rgba(var(--rank-rgb), .x) en el CSS */
@@ -154,8 +155,12 @@
 
   /* ---------- Registro de la batalla libre ---------- */
   function recordFree() {
-    const base = state.mode === 'pvp' ? 'pvp' : 'pve';
-    const id = state.bansEnabled ? base + '-ban' : base;
+    let id;
+    if (state.competitive) id = 'comp';
+    else {
+      const base = state.mode === 'pvp' ? 'pvp' : 'pve';
+      id = state.bansEnabled ? base + '-ban' : base;
+    }
     const p1Lost = state.teams.p1.every(c => c.hp <= 0);   // mismo criterio que checkKO
     P = loadProfile();
     const t = P.free[id];
@@ -247,8 +252,8 @@
     }
 
     // Batalla libre
-    g.freeWins = FREE_MODES.reduce((s, m) => s + P.free[m.id].w, 0);
-    g.freePlayed = FREE_MODES.reduce((s, m) => s + P.free[m.id].played, 0);
+    g.freeWins = FREE_MODES.reduce((s, m) => s + ((P.free[m.id] && P.free[m.id].w) || 0), 0);
+    g.freePlayed = FREE_MODES.reduce((s, m) => s + ((P.free[m.id] && P.free[m.id].played) || 0), 0);
 
     g.points = computePoints(g);
     g.rank = rankFor(g.points);
@@ -300,7 +305,17 @@
     #perfil-screen{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px 40px;overflow:auto;z-index:125;
       background:radial-gradient(circle at 12% 0%,rgba(56,189,248,.16),transparent 34%),radial-gradient(circle at 88% 6%,rgba(244,114,182,.14),transparent 36%),
       radial-gradient(circle at 50% 100%,rgba(139,92,246,.14),transparent 40%),linear-gradient(180deg,#050a18,#0a1226 55%,#04070f)}
-    .pf-wrap{width:min(1040px,100%);display:flex;flex-direction:column;gap:22px}
+    .pf-wrap{width:min(1040px,100%);display:flex;flex-direction:column;gap:18px}
+    .pf-section{display:flex;flex-direction:column;gap:10px}
+    .pf-section-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:2px 2px 0}
+    .pf-section-h h3{margin:0;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}
+    .pf-section-h span{font-size:12px;color:#64748b}
+    .pf-modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+    .pf-mode{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;text-align:left;cursor:pointer;
+      border:1px solid rgba(148,163,184,.2);background:rgba(15,23,42,.7);color:#e2e8f0;font:inherit}
+    .pf-mode:hover{border-color:rgba(125,211,252,.5);background:rgba(30,41,59,.9)}
+    .pf-mode b{font-size:13px;font-weight:800}
+    .pf-mode small{font-size:11px;color:#94a3b8;line-height:1.3}
     .pf-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
     .pf-title{margin:0;font-size:clamp(22px,2.6vw,32px);font-weight:800;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,#bae6fd,#f5d0fe);-webkit-background-clip:text;background-clip:text;color:transparent}
     .pf-h{display:flex;align-items:center;gap:10px;margin:6px 0 -6px;font-size:18px;font-weight:800;letter-spacing:.01em}
@@ -589,25 +604,110 @@
           ${window.MARCOS ? `<button type="button" class="class-btn" id="pf-frame-btn">🎖️ Marco${frameId() ? ': ' + esc(window.MARCOS.nameOf(frameId())) : ''}</button>` : ''}
           <button type="button" class="class-btn" id="pf-code-btn">🎟️ Código de canje</button>
         </div>
-        <div class="pf-hint">Ganas gloria con victorias en batalla libre (1), capítulos de Historia (3), medallas del Desafío (6), pisos del Infierno (4) y cajas del Inventario (1-50 cada una).</div>
+        <div class="pf-hint">Gloria: batallas libres · Historia · Desafío · Infierno · cajas del Inventario. Aquí ves tu progreso y atajos a todos los modos.</div>
       </div>
     </section>`;
   }
 
+  function extraStats() {
+    let boxes = 0, tickets = 0, unlocked = 0, totalCh = 0, coins = 0;
+    try {
+      const raw = localStorage.getItem('batalla-inventario');
+      if (raw) boxes = Number(JSON.parse(raw).boxes) || 0;
+    } catch (e) { /* ok */ }
+    try {
+      if (window.Coleccion && typeof window.Coleccion.info === 'function') {
+        const info = window.Coleccion.info() || {};
+        tickets = Number(info.ticketsTabulaRasa) || 0;
+        unlocked = Number(info.desbloqueados || info.unlocked) || 0;
+        totalCh = Number(info.total) || 0;
+      }
+    } catch (e) { /* ok */ }
+    try {
+      if (window.SKINS && typeof window.SKINS.coins === 'function') coins = Number(window.SKINS.coins()) || 0;
+    } catch (e) { /* ok */ }
+    try {
+      if (!totalCh && typeof CHARACTERS !== 'undefined' && CHARACTERS) {
+        totalCh = CHARACTERS.length;
+        if (window.Coleccion && typeof window.Coleccion.estaDesbloqueado === 'function') {
+          unlocked = CHARACTERS.filter(c => window.Coleccion.estaDesbloqueado(c.id)).length;
+        }
+      }
+    } catch (e) { /* ok */ }
+    return { boxes, tickets, unlocked, totalCh, coins };
+  }
+
   function tilesHTML(g) {
-    const t = (rgb, ic, num, lbl) => `
-      <div class="pf-tile" style="--t:${rgb}"><span class="pf-tile-ic">${ic}</span>
-        <div><div class="pf-tile-num">${num}</div><div class="pf-tile-lbl">${lbl}</div></div></div>`;
-    const story = g.story.total
-      ? `<span data-count="${g.story.reached}">${g.story.reached}</span><small> / ${g.story.total}</small>` : '—';
-    const med = g.desafio.maxMedals
-      ? `<span data-count="${g.desafio.medals}">${g.desafio.medals}</span><small> / ${g.desafio.maxMedals}</small>` : '—';
-    return `<div class="pf-tiles">
-      ${t('56,189,248', '⚔️', `<span data-count="${g.freeWins}">${g.freeWins}</span>`, 'Victorias en batalla libre')}
-      ${t('251,191,36', '📖', story, 'Capítulos de Historia')}
-      ${t('168,85,247', '🎖️', med, 'Medallas del Desafío')}
-      ${t('251,113,133', '🔥', `<span data-count="${g.hell.highest}">${g.hell.highest}</span>`, 'Piso más alto del Infierno')}
-    </div>`;
+    try {
+      const x = extraStats();
+      const t = (rgb, ic, num, lbl) => `
+        <div class="pf-tile" style="--t:${rgb}"><span class="pf-tile-ic">${ic}</span>
+          <div><div class="pf-tile-num">${num}</div><div class="pf-tile-lbl">${lbl}</div></div></div>`;
+      const story = g.story && g.story.total
+        ? `<span data-count="${g.story.reached}">${g.story.reached}</span><small> / ${g.story.total}</small>` : '—';
+      const med = g.desafio && g.desafio.maxMedals
+        ? `<span data-count="${g.desafio.medals}">${g.desafio.medals}</span><small> / ${g.desafio.maxMedals}</small>` : '—';
+      const col = x.totalCh
+        ? `<span data-count="${x.unlocked}">${x.unlocked}</span><small> / ${x.totalCh}</small>`
+        : '—';
+      const mp = (P && P.mp) ? P.mp : { w: 0, played: 0 };
+      return `<div class="pf-section">
+        <div class="pf-section-h"><h3>Resumen</h3><span>${g.freePlayed || 0} partidas libres · ${g.points || 0} gloria</span></div>
+        <div class="pf-tiles">
+          ${t('56,189,248', '⚔️', `<span data-count="${g.freeWins || 0}">${g.freeWins || 0}</span>`, 'Victorias batalla libre')}
+          ${t('251,191,36', '📖', story, 'Historia')}
+          ${t('168,85,247', '🎖️', med, 'Desafío')}
+          ${t('251,113,133', '🔥', `<span data-count="${(g.hell && g.hell.highest) || 0}">${(g.hell && g.hell.highest) || 0}</span>`, 'Infierno (piso)')}
+          ${t('74,222,128', '🌐', `<span data-count="${mp.w || 0}">${mp.w || 0}</span><small> / ${mp.played || 0}</small>`, 'Online (V / partidas)')}
+          ${t('251,146,60', '📦', `<span data-count="${x.boxes}">${x.boxes}</span>`, 'Cajas sin abrir')}
+          ${t('250,204,21', '🎟️', `<span data-count="${x.tickets}">${x.tickets}</span>`, 'Tickets Tabula Rasa')}
+          ${t('167,139,250', '🎴', col, 'Colección')}
+          ${t('253,224,71', '🪙', `<span data-count="${x.coins}">${x.coins}</span>`, 'Monedas')}
+        </div>
+      </div>`;
+    } catch (err) {
+      console.warn('[perfil] tilesHTML', err);
+      return '<div class="pf-tiles"><div class="pf-tile"><div class="pf-tile-num">—</div><div class="pf-tile-lbl">Resumen no disponible</div></div></div>';
+    }
+  }
+
+  function modesHTML() {
+    try {
+      const modes = [
+        { id: 'menu-pve', ic: '🤖', name: 'Vs IA 3v3', sub: 'Batalla libre' },
+        { id: 'menu-pve-ban', ic: '🚫', name: 'Vs IA · bans', sub: 'Con fase de baneos' },
+        { id: 'menu-competitivo', ic: '🏅', name: 'Competitivo', sub: 'Tu colección vs roster' },
+        { id: 'menu-pvp', ic: '🧍', name: 'Vs jugador', sub: 'Local 3v3' },
+        { id: 'menu-4v4', ic: '4️⃣', name: '4v4', sub: 'Todos titulares' },
+        { id: 'menu-4v4-col', ic: '🔓', name: '4v4 colección', sub: 'Solo desbloqueados' },
+        { id: 'menu-4v4-ban', ic: '🚫4️⃣', name: '4v4 · bans', sub: '5 bans por jugador' },
+        { id: 'menu-story', ic: '📖', name: 'Historia', sub: 'Capítulos' },
+        { id: 'menu-desafio', ic: '🎖️', name: 'Desafío', sub: 'Jefes y medallas' },
+        { id: 'menu-infierno', ic: '🔥', name: 'Infierno', sub: 'Torre infinita' },
+        { id: 'menu-multijugador', ic: '🌐', name: 'Online', sub: '1v1 por internet' },
+        { id: 'menu-coop', ic: '🤝', name: 'Cooperativo', sub: 'Si está disponible' },
+        { id: 'inv-chip', ic: '🎒', name: 'Inventario', sub: 'Cajas · misiones · tienda' },
+        { id: 'col-open', ic: '🎴', name: 'Invocación', sub: 'Banners y tickets', custom: 'coleccion' },
+        { id: 'menu-glossary', ic: '📖', name: 'Glosario', sub: 'Todos los personajes' }
+      ];
+      const btns = modes.map(m => {
+        if (m.custom === 'coleccion') {
+          if (!(window.ColeccionUI || window.Coleccion || window.openColeccion)) return '';
+        } else if (!document.getElementById(m.id)) {
+          return '';
+        }
+        return `<button type="button" class="pf-mode" data-go="${esc(m.custom || m.id)}">
+          <b>${m.ic} ${esc(m.name)}</b><small>${esc(m.sub)}</small></button>`;
+      }).filter(Boolean).join('');
+      if (!btns) return '';
+      return `<div class="pf-section">
+        <div class="pf-section-h"><h3>Modos y accesos</h3><span>Atajos al menú</span></div>
+        <div class="pf-modes">${btns}</div>
+      </div>`;
+    } catch (err) {
+      console.warn('[perfil] modesHTML', err);
+      return '';
+    }
   }
 
   function favHTML(slot) {
@@ -711,7 +811,7 @@
 
   function freeCardHTML() {
     const rows = FREE_MODES.map(m => {
-      const s = P.free[m.id];
+      const s = (P.free && P.free[m.id]) ? P.free[m.id] : { played: 0, w: 0, l: 0, streak: 0, best: 0 };
       if (m.vsIA) {
         const pct = s.played ? Math.round(s.w / s.played * 100) : 0;
         return `<div class="pf-fr">
@@ -751,25 +851,32 @@
   }
 
   function renderPerfil() {
+    try {
     P = loadProfile();
     const g = gather();
     const wrap = byId('pf-wrap');
+    if (!wrap) return;
     wrap.innerHTML = `
       <div class="pf-top">
-        <h2 class="pf-title">🪪 Perfil de jugador</h2>
+        <h2 class="pf-title">🪪 Mi perfil</h2>
         <button id="pf-back" class="class-btn">⬅ Volver al menú</button>
       </div>
       ${heroHTML(g)}
       ${tilesHTML(g)}
-      <div class="pf-h">⭐ Personajes favoritos <small>pulsa para elegir · ✕ para quitar</small></div>
-      ${podiumHTML()}
-      <div class="pf-h">🏆 Récords</div>
-      <div class="pf-records">
-        ${freeCardHTML()}
-        ${mpCardHTML()}
-        ${storyCardHTML(g)}
-        ${hellCardHTML(g)}
-        ${desafioCardHTML(g)}
+      ${modesHTML()}
+      <div class="pf-section">
+        <div class="pf-section-h"><h3>Favoritos</h3><span>Pulsa para elegir · ✕ para quitar</span></div>
+        ${podiumHTML()}
+      </div>
+      <div class="pf-section">
+        <div class="pf-section-h"><h3>Récords por modo</h3><span>Tu progreso detallado</span></div>
+        <div class="pf-records">
+          ${freeCardHTML()}
+          ${mpCardHTML()}
+          ${storyCardHTML(g)}
+          ${hellCardHTML(g)}
+          ${desafioCardHTML(g)}
+        </div>
       </div>`;
 
     // Fondo difuminado con el icono
@@ -784,6 +891,27 @@
 
     // Eventos
     byId('pf-back').addEventListener('click', closePerfil);
+    wrap.querySelectorAll('[data-go]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const go = btn.getAttribute('data-go');
+        closePerfil();
+        setTimeout(() => {
+          try {
+            if (go === 'coleccion') {
+              if (window.ColeccionUI && typeof window.ColeccionUI.open === 'function') window.ColeccionUI.open();
+              else if (typeof window.openColeccion === 'function') window.openColeccion();
+              else {
+                const b = document.querySelector('[data-open-coleccion], #menu-coleccion, #col-open-btn');
+                if (b) b.click();
+              }
+              return;
+            }
+            const el = document.getElementById(go);
+            if (el) el.click();
+          } catch (e) { console.warn('[perfil] atajo', e); }
+        }, 40);
+      });
+    });
     byId('pf-avatar-btn').addEventListener('click', () => openPicker('avatar'));
     const fb = byId('pf-frame-btn');
     if (fb) fb.addEventListener('click', () => {
@@ -804,6 +932,17 @@
       saveProfile();
       renderPerfil();
     }));
+    } catch (err) {
+      console.error('[perfil] renderPerfil', err);
+      const wrap = byId('pf-wrap');
+      if (wrap) {
+        wrap.innerHTML = `<div class="pf-top"><h2 class="pf-title">🪪 Mi perfil</h2>
+          <button id="pf-back" class="class-btn">⬅ Volver al menú</button></div>
+          <div class="pf-empty" style="padding:24px">No se pudo cargar el perfil. Revisa la consola o recarga la página.<br><small>${String(err && err.message || err)}</small></div>`;
+        const back = byId('pf-back');
+        if (back) back.addEventListener('click', closePerfil);
+      }
+    }
   }
 
   /* =========================================================
@@ -1099,7 +1238,7 @@
       rank: { min: g.rank.cur.min, name: g.rank.cur.name, icon: g.rank.cur.icon, rgb: g.rank.cur.rgb, pct: g.rank.pct,
         nextName: g.rank.next ? g.rank.next.name : '', nextIcon: g.rank.next ? g.rank.next.icon : '', nextMin: g.rank.next ? g.rank.next.min : 0 },
       freeWins: g.freeWins, freePlayed: g.freePlayed,
-      free: FREE_MODES.map(m => Object.assign({ icon: m.icon, name: m.name }, P.free[m.id])),
+      free: FREE_MODES.map(m => Object.assign({ icon: m.icon, name: m.name, played:0, w:0, l:0, streak:0, best:0 }, P.free[m.id] || {})),
       mp: Object.assign({}, P.mp),
       story: { reached: g.story.reached, total: g.story.total },
       medals: { n: g.desafio.medals, max: g.desafio.maxMedals },

@@ -13,6 +13,9 @@
 
    MARCOS: cada caja abierta tiene además un 20 % de dar un marco de perfil
    (lo gestiona marcos.js con MARCOS.rollChest; se equipan desde el Perfil).
+
+   TICKETS Tabula Rasa: cada caja tiene un 10 % de dar entre 5 y 10 tickets
+   (Coleccion.agregarTickets, fuente 'cofre').
    Requiere marcos.js cargado ANTES de perfil.js en juego.html. Si falta,
    el inventario funciona igual, solo que sin marcos.
 
@@ -175,6 +178,34 @@
     @media (max-width:600px){.inv-chip{top:10px;right:10px;padding:5px}.inv-chip-txt{display:none}}
 
     /* ---------- Pantalla ---------- */
+    .inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;width:100%}
+    .inv-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;border-radius:16px;text-align:center;
+      background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),#0f1020;border:1px solid rgba(255,255,255,.1);cursor:default}
+    .inv-card.clickable{cursor:pointer}
+    .inv-card.clickable:hover{border-color:rgba(251,146,60,.55);box-shadow:0 0 0 1px rgba(251,146,60,.2)}
+    .inv-card img,.inv-card .inv-card-ico{width:72px;height:72px;object-fit:contain;border-radius:14px;background:rgba(0,0,0,.25)}
+    .inv-card .inv-card-ico{display:flex;align-items:center;justify-content:center;font-size:36px}
+    .inv-card b{font-size:14px;color:#f8fafc}
+    .inv-card small{font-size:11px;color:#94a3b8;line-height:1.3}
+    .inv-card .qty{font-size:18px;font-weight:900;color:#fdba74}
+    .inv-frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;width:100%}
+    .inv-frame{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:14px;
+      background:rgba(15,23,42,.7);border:1px solid rgba(148,163,184,.18);text-align:center}
+    .inv-frame.owned{border-color:rgba(74,222,128,.45)}
+    .inv-frame.locked{opacity:.45;filter:grayscale(.4)}
+    .inv-frame img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:#0b1220}
+    .inv-frame b{font-size:12px;color:#e2e8f0}
+    .inv-frame small{font-size:10px;color:#94a3b8}
+    .inv-box-panel{margin-top:8px}
+    .inv-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+    .inv-tab{flex:1 1 120px;padding:10px 12px;border-radius:14px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.65);color:#e2e8f0;font:700 13px/1.2 system-ui,sans-serif;cursor:pointer}
+    .inv-tab:hover{border-color:rgba(251,146,60,.45)}
+    .inv-tab.on{border-color:rgba(251,146,60,.7);background:rgba(251,146,60,.12);box-shadow:0 0 0 1px rgba(251,146,60,.25)}
+    .inv-tab small{display:block;margin-top:4px;font-weight:600;font-size:11px;color:#94a3b8}
+    .inv-qty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .inv-qty input[type=number]{width:72px;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,.3);background:rgba(2,8,20,.8);color:#f8fafc;font:700 14px/1 system-ui,sans-serif}
+    .inv-qty .class-btn,.inv-qty .inv-primary{margin:0}
+    .inv-shop-card{display:flex;flex-direction:column;gap:12px;align-items:flex-start;text-align:left}
     #inv-screen{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:24px 16px 40px;overflow:auto;z-index:127;color:#fff;
       background:radial-gradient(circle at 12% 0%,rgba(251,146,60,.16),transparent 34%),radial-gradient(circle at 88% 6%,rgba(251,191,36,.12),transparent 36%),
       radial-gradient(circle at 50% 100%,rgba(139,92,246,.14),transparent 40%),linear-gradient(180deg,#0d0a10,#150f14 55%,#05060a)}
@@ -226,27 +257,45 @@
     .inv-hist-item small{font-size:10.5px;color:#a8957f}
 
     /* ---------- Ventana de apertura ---------- */
-    .inv-modal{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(1,5,15,.82);backdrop-filter:blur(10px);animation:inv-fade .18s}
-    .inv-reveal{position:relative;width:min(520px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 24px;text-align:center;border-radius:26px;
-      border:1px solid rgba(251,146,60,.5);background:radial-gradient(circle at 50% 0%,rgba(251,146,60,.2),transparent 55%),#0d0f1f;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(251,146,60,.16);animation:inv-pop .22s}
-    .inv-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:190px;width:100%}
-    .inv-boxbtn{padding:0;border:0;background:none;cursor:pointer;width:170px;height:170px;border-radius:26px;overflow:hidden;
-      box-shadow:0 0 0 2px rgba(251,146,60,.7),0 0 50px rgba(251,146,60,.4)}
-    .inv-boxbtn img{width:100%;height:100%;object-fit:cover;display:block}
-    .inv-boxbtn .inv-box-fb{background:#1a1208}
-    .inv-boxbtn.shake{animation:inv-shake .5s ease-in-out infinite}
-    .inv-prize{display:flex;flex-direction:column;align-items:center;gap:4px;animation:inv-burst .55s cubic-bezier(.2,1.4,.4,1) both}
-    .inv-plus{font-size:64px;font-weight:900;line-height:1;letter-spacing:-.03em;color:#fde047;text-shadow:0 0 34px rgba(251,191,36,.8)}
-    .inv-prize small{font-size:14px;color:#fed7aa}
-    .inv-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-height:96px;overflow:auto;margin-top:6px}
-    .inv-chips i{font-style:normal;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:800;color:#86efac;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.4)}
-    .inv-chips i.top{color:#fde047;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.55)}
-    .inv-emotes{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px}
-    .inv-emote{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:14px;text-align:left;
-      border:1px solid rgba(167,139,250,.7);background:rgba(139,92,246,.14);animation:inv-burst .6s .5s cubic-bezier(.2,1.4,.4,1) both}
-    .inv-emote img{width:52px;height:52px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.05)}
-    .inv-emote b{display:block;font-size:14px;color:#ddd6fe}
-    .inv-emote small{display:block;font-size:11.5px;color:#c4b5fd}
+    .inv-modal{position:fixed;inset:0;z-index:150;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(1,5,15,.82);backdrop-filter:blur(10px);animation:inv-fade .18s}
+    .inv-reveal{
+      position:relative;width:min(440px,100%);max-height:min(92vh,720px);
+      display:flex;flex-direction:column;align-items:stretch;gap:0;
+      padding:0;text-align:center;border-radius:22px;overflow:hidden;
+      border:1px solid rgba(251,146,60,.45);
+      background:radial-gradient(circle at 50% 0%,rgba(251,146,60,.18),transparent 50%),#0d0f1f;
+      box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 60px rgba(251,146,60,.14);animation:inv-pop .22s
+    }
+    .inv-reveal-body{overflow:auto;padding:20px 18px 12px;display:flex;flex-direction:column;align-items:center;gap:12px;flex:1;min-height:0}
+    .inv-reveal-foot{flex:0 0 auto;padding:12px 16px 16px;border-top:1px solid rgba(148,163,184,.12);background:rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px;align-items:center}
+    .inv-stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:160px;width:100%}
+    .inv-boxbtn{padding:0;border:0;background:none;cursor:pointer}
+    .inv-boxbtn img,.inv-boxbtn .inv-box-fb{width:120px;height:120px;object-fit:contain;border-radius:16px}
+    .inv-boxbtn.shake{animation:inv-shake .7s ease-in-out}
+    .inv-prize{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;animation:inv-burst .5s cubic-bezier(.2,1.4,.4,1) both}
+    .inv-plus{font-size:52px;font-weight:900;line-height:1;letter-spacing:-.03em;color:#fde047;text-shadow:0 0 28px rgba(251,191,36,.75)}
+    .inv-prize > small{font-size:13px;color:#fed7aa}
+    .inv-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:360px}
+    .inv-sum > div{padding:8px 6px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(148,163,184,.15)}
+    .inv-sum b{display:block;font-size:16px;font-weight:800;color:#f8fafc}
+    .inv-sum span{display:block;margin-top:2px;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#94a3b8}
+    .inv-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;max-height:72px;overflow:auto;width:100%;padding:2px}
+    .inv-chips i{font-style:normal;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;color:#86efac;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.35)}
+    .inv-chips i.top{color:#fde047;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.5)}
+    .inv-loot{width:100%;display:flex;flex-direction:column;gap:8px;margin-top:4px}
+    .inv-loot-h{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8;text-align:left;width:100%;padding:0 2px}
+    .inv-emotes{display:flex;flex-direction:column;gap:8px;width:100%}
+    .inv-emote{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 8px;border-radius:14px;text-align:left;width:100%;box-sizing:border-box;
+      background:rgba(15,23,42,.7);border:1px solid rgba(148,163,184,.2)}
+    .inv-emote img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.05);flex:0 0 auto}
+    .inv-emote b{display:block;font-size:13px;color:#e2e8f0}
+    .inv-emote small{display:block;font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.3}
+    .inv-ticket{border-color:rgba(251,191,36,.35)!important;background:rgba(251,191,36,.08)!important}
+    .inv-ticket b{color:#fde68a}
+    /* marcos / skins del describe() dentro del loot */
+    .inv-loot .sk-bonus,.inv-loot [class*="frame"],.inv-prize .sk-bonus{width:100%!important;max-width:none!important;box-sizing:border-box}
+    .inv-loot > *:not(.inv-loot-h){width:100%;box-sizing:border-box}
+
     .inv-msg{font-size:14px;color:#c9b9a4;min-height:20px}
     .inv-after{width:100%;max-width:400px;display:flex;flex-direction:column;gap:6px;animation:inv-fade .4s}
     .inv-after .pf-xp{max-width:none}
@@ -338,7 +387,7 @@
   }
 
   /* ---------------- pantalla del inventario ---------------- */
-  const ui = { open: false, msg: '' };
+  const ui = { open: false, msg: '', tab: 'items', openQty: 1 };
 
   function injectMarkup() {
     if (byId('inv-screen')) return;
@@ -348,6 +397,17 @@
     document.body.appendChild(sc);
     wireFallbacks(sc);
     sc.addEventListener('click', onClick);
+    sc.addEventListener('change', ev => {
+      if (ev.target && ev.target.id === 'inv-open-qty') {
+        S = load();
+        let n = Math.floor(Number(ev.target.value) || 1);
+        n = Math.max(1, Math.min(Math.max(1, S.boxes), n));
+        ui.openQty = n;
+        ev.target.value = n;
+        const openBtn = byId('inv-wrap') && byId('inv-wrap').querySelector('[data-act="openN"]');
+        if (openBtn) openBtn.textContent = '🎁 Abrir ' + n;
+      }
+    });
   }
 
   function framesChanceHint() {
@@ -372,8 +432,16 @@
         <span class="pf-points"><b>${fmt(sp.points)}</b> puntos de gloria</span></div>
       <div class="pf-xp"><i style="width:${rk.pct}%"></i></div>
       <div class="pf-xp-label">${rk.nextMin ? `${fmt(sp.points)} / ${fmt(rk.nextMin)} para ser ${esc(rk.nextIcon)} ${esc(rk.nextName)}` : '¡Rango máximo!'}</div>
-      <div class="inv-hint">Cada caja da entre ${GLORY_MIN} y ${GLORY_MAX} puntos de gloria al abrirla. Las ganas al terminar una partida contra la IA (con o sin baneos).${framesChanceHint()}</div>
+      <div class="inv-hint">Cada caja da entre ${GLORY_MIN} y ${GLORY_MAX} puntos de gloria. Además: 10 % de 5–10 tickets Tabula Rasa. Las ganas al terminar una partida contra la IA (con o sin baneos).${framesChanceHint()}</div>
     </section>`;
+  }
+
+  function claimableMisiones() {
+    try {
+      if (window.MISIONES && typeof window.MISIONES.claimable === 'function') return window.MISIONES.claimable() || 0;
+      // fallback: contar desde DOM si no hay API pública
+    } catch (e) { /* ok */ }
+    return 0;
   }
 
   function renderScreen() {
@@ -381,75 +449,201 @@
     if (!wrap) return;
     S = load();
     const sp = snap();
-    const boxesHTML = S.boxes
-      ? `<div class="inv-slot">
-          <div class="inv-box">${boxImg()}<span class="inv-count">×${S.boxes}</span></div>
-          <div class="inv-slot-info">
-            <b>Caja de gloria</b>
-            <span>Contiene entre ${GLORY_MIN} y ${GLORY_MAX} puntos de gloria al azar. Te tienes que quedar con lo que salga 😉</span>
-            <div class="inv-btns">
-              <button class="inv-primary" data-act="open1">🎁 Abrir caja</button>
-              ${S.boxes > 1 ? `<button class="class-btn" data-act="openAll">Abrir las ${S.boxes} cajas</button>` : ''}
+    const tab = ui.tab || 'items';
+    const qty = Math.max(1, Math.min(S.boxes || 1, Math.floor(Number(ui.openQty) || 1)));
+    ui.openQty = S.boxes ? qty : 1;
+    const misN = claimableMisiones();
+
+    const tabs = `
+      <div class="inv-tabs" role="tablist">
+        <button type="button" class="inv-tab${tab === 'items' ? ' on' : ''}" data-act="tab" data-tab="items">📦 Ítems<small>${S.boxes ? S.boxes + ' cajas' : 'Sin cajas'}</small></button>
+        <button type="button" class="inv-tab${tab === 'misiones' ? ' on' : ''}" data-act="tab" data-tab="misiones">🎯 Misiones<small>${misN ? misN + ' por reclamar' : 'Progreso y premios'}</small></button>
+        <button type="button" class="inv-tab${tab === 'tienda' ? ' on' : ''}" data-act="tab" data-tab="tienda">🛒 Tienda<small>${window.SKINS ? 'Skins · monedas · gloria' : 'No disponible'}</small></button>
+      </div>`;
+
+    let body = '';
+    if (tab === 'items') {
+      const tickets = (() => {
+        try {
+          if (window.Coleccion && typeof window.Coleccion.info === 'function') {
+            return Number(window.Coleccion.info().ticketsTabulaRasa) || 0;
+          }
+        } catch (e) { /* ok */ }
+        return 0;
+      })();
+      const coins = (() => {
+        try { return window.SKINS && typeof window.SKINS.coins === 'function' ? Number(window.SKINS.coins()) || 0 : 0; }
+        catch (e) { return 0; }
+      })();
+      const ticketIco = (() => {
+        try { return window.Coleccion && typeof window.Coleccion.ticketImg === 'function' ? window.Coleccion.ticketImg() : '<img src="items/tabula_rasa.png" alt="🎟️" class="tr-ico">'; }
+        catch (e) { return '<img src="items/tabula_rasa.png" alt="🎟️">'; }
+      })();
+      const coinIco = (() => {
+        try { return window.SKINS && typeof window.SKINS.coinImg === 'function' ? window.SKINS.coinImg() : '🪙'; }
+        catch (e) { return '🪙'; }
+      })();
+
+      const boxesCard = `<button type="button" class="inv-card clickable" data-act="focus-boxes" title="Abrir cajas">
+          ${boxImg('inv-card-ico')}
+          <b>Cajas de gloria</b>
+          <div class="qty">×${S.boxes}</div>
+          <small>${S.boxes ? 'Pulsa para abrir' : 'Sin cajas'}</small>
+        </button>`;
+      const ticketsCard = `<div class="inv-card">
+          <div class="inv-card-ico">${ticketIco}</div>
+          <b>Tickets Tabula Rasa</b>
+          <div class="qty">${fmt(tickets)}</div>
+          <small>Invocación de personajes</small>
+        </div>`;
+      const coinsCard = `<div class="inv-card">
+          <div class="inv-card-ico">${coinIco}</div>
+          <b>Monedas</b>
+          <div class="qty">${fmt(coins)}</div>
+          <small>Tienda de skins</small>
+        </div>`;
+
+      // Selector de apertura (solo si hay cajas)
+      const openPanel = S.boxes ? `
+        <div class="inv-h inv-box-panel">🎁 Abrir cajas</div>
+        <section class="inv-panel">
+          <div class="inv-slot">
+            <div class="inv-box">${boxImg()}<span class="inv-count">×${S.boxes}</span></div>
+            <div class="inv-slot-info">
+              <b>¿Cuántas quieres abrir?</b>
+              <span>Cada caja: ${GLORY_MIN}–${GLORY_MAX} gloria · 10% tickets${framesChanceHint()}</span>
+              <div class="inv-qty">
+                <label class="small" for="inv-open-qty">Cantidad</label>
+                <input id="inv-open-qty" type="number" min="1" max="${S.boxes}" value="${ui.openQty}" data-act="qty">
+                <button class="class-btn" data-act="qty-set" data-n="1">1</button>
+                ${S.boxes >= 5 ? `<button class="class-btn" data-act="qty-set" data-n="5">5</button>` : ''}
+                ${S.boxes >= 10 ? `<button class="class-btn" data-act="qty-set" data-n="10">10</button>` : ''}
+                <button class="class-btn" data-act="qty-set" data-n="${S.boxes}">Todas</button>
+                <button class="inv-primary" data-act="openN">🎁 Abrir ${ui.openQty}</button>
+              </div>
             </div>
           </div>
-        </div>`
-      : `<div class="inv-empty"><span class="inv-empty-ic">📭</span>
-          <div><b>No tienes cajas sin abrir</b>Consigue una al terminar una partida contra la IA, con o sin baneos.</div></div>`;
+        </section>` : '';
 
-    const ci = convertInfo();
-    const convHTML = window.SKINS ? `
-      <div class="inv-h">💱 Gloria → monedas <small>${CONVERT_RATE} de gloria = 1 moneda</small></div>
-      <section class="inv-panel inv-conv">
-        <b>Convierte tu gloria sobrante en monedas</b>
-        <span>Solo cuenta la gloria de cajas que está <b style="font-size:inherit">por encima del mínimo de tu rango</b>: nunca bajarás de rango.
-          Se cambia de ${CONVERT_STEP} en ${CONVERT_STEP}, sin límite diario.</span>
-        <span>Convertible ahora: <b style="font-size:inherit;color:#fdba74">${fmt(ci.max)}</b> de gloria
-          → ${window.SKINS.coinImg()} <b style="font-size:inherit;color:#fde047">${fmt(Math.floor(ci.max / CONVERT_RATE))}</b> monedas</span>
-        <div class="inv-btns">
-          <button class="class-btn" data-act="conv" data-amt="${CONVERT_STEP}" ${ci.max >= CONVERT_STEP ? '' : 'disabled'}>Convertir ${CONVERT_STEP} → ${Math.floor(CONVERT_STEP / CONVERT_RATE)}</button>
-          <button class="inv-primary" data-act="conv" data-amt="${ci.max}" ${ci.max >= CONVERT_STEP ? '' : 'disabled'}>💱 Convertir todo lo posible</button>
+      // Marcos
+      let framesGrid = '';
+      try {
+        const M = window.MARCOS;
+        if (M && typeof M.list === 'function') {
+          const all = M.list().filter(f => f.active !== false || M.owns(f.id));
+          const owned = all.filter(f => M.owns(f.id));
+          framesGrid = `
+            <div class="inv-h">🎖️ Marcos <small>${owned.length}/${all.length}</small></div>
+            <div class="inv-frames">${all.map(f => {
+              const own = M.owns(f.id);
+              const src = 'marcos/' + encodeURI(f.file || (f.id + '.png'));
+              return `<div class="inv-frame ${own ? 'owned' : 'locked'}" title="${esc(f.name)}">
+                <img src="${esc(src)}" alt="" loading="lazy" onerror="this.style.opacity=.3">
+                <b>${esc(f.name)}</b>
+                <small>${own ? 'Conseguido' : 'Bloqueado'} · ${esc(f.rarity || '')}</small>
+              </div>`;
+            }).join('')}</div>`;
+        }
+      } catch (e) { framesGrid = ''; }
+
+      const hist = S.history.length
+        ? `<div class="inv-h">🕘 Últimas aperturas</div>
+           <div class="inv-hist">${S.history.map(h =>
+             `<div class="inv-hist-item${h.pts >= 45 ? ' top' : ''}"><b>+${h.pts}</b><small>${esc(ago(h.at))}</small></div>`).join('')}</div>`
+        : '';
+
+      body = `
+        <div class="inv-h">📦 Tu inventario</div>
+        <div class="inv-grid">${boxesCard}${ticketsCard}${coinsCard}</div>
+        ${openPanel}
+        ${framesGrid}
+        <div class="inv-tiles" style="margin-top:14px">
+          <div class="inv-tile"><b>${fmt(S.opened)}</b><span>Cajas abiertas</span></div>
+          <div class="inv-tile"><b>+${fmt(S.total)}</b><span>Gloria de cajas</span></div>
+          <div class="inv-tile"><b>${S.best ? '+' + S.best : '—'}</b><span>Mejor caja</span></div>
         </div>
-        <div class="inv-conv-msg">${esc(ui.msg)}</div>
-      </section>` : '';
-
-    const hist = S.history.length
-      ? `<div class="inv-h">🕘 Últimas cajas abiertas</div>
-         <div class="inv-hist">${S.history.map(h =>
-           `<div class="inv-hist-item${h.pts >= 45 ? ' top' : ''}"><b>+${h.pts}</b><small>${esc(ago(h.at))}</small></div>`).join('')}</div>`
-      : '';
+        ${hist}`;
+        } else if (tab === 'misiones') {
+      body = `
+        <div class="inv-h">🎯 Misiones</div>
+        <section class="inv-panel">
+          <div class="inv-hint" style="margin-bottom:10px">Elige hasta 3 misiones, completa objetivos en combate y reclama aquí las recompensas.</div>
+          <div id="mis-host"></div>
+        </section>`;
+    } else {
+      const ci = convertInfo();
+      body = `
+        <div class="inv-h">🛒 Tienda y cambio</div>
+        <section class="inv-panel inv-shop-card">
+          <b>Tienda de skins y monedas</b>
+          <span class="inv-hint">Compra skins y gestiona monedas. ${window.SKINS ? `Saldo: <b style="color:#fde047">${window.SKINS.coinImg()} ${fmt(window.SKINS.coins())}</b>` : 'La tienda no está cargada.'}</span>
+          ${window.SKINS ? `<button class="inv-primary" data-act="shop">🛒 Abrir tienda</button>` : ''}
+        </section>
+        ${window.SKINS ? `
+        <div class="inv-h">💱 Gloria → monedas <small>${CONVERT_RATE} gloria = 1 moneda</small></div>
+        <section class="inv-panel inv-conv">
+          <b>Convertir gloria sobrante</b>
+          <span>Solo la gloria por encima del mínimo de tu rango. Nunca bajas de rango.</span>
+          <span>Convertible: <b style="color:#fdba74">${fmt(ci.max)}</b> → ${window.SKINS.coinImg()} <b style="color:#fde047">${fmt(Math.floor(ci.max / CONVERT_RATE))}</b></span>
+          <div class="inv-btns">
+            <button class="class-btn" data-act="conv" data-amt="${CONVERT_STEP}" ${ci.max >= CONVERT_STEP ? '' : 'disabled'}>Convertir ${CONVERT_STEP}</button>
+            <button class="inv-primary" data-act="conv" data-amt="${ci.max}" ${ci.max >= CONVERT_STEP ? '' : 'disabled'}>💱 Convertir todo</button>
+          </div>
+          <div class="inv-conv-msg">${esc(ui.msg)}</div>
+        </section>` : ''}
+        ${rankHTML(sp)}`;
+    }
 
     wrap.innerHTML = `
       <div class="inv-top">
         <h2 class="inv-title">🎒 Inventario</h2>
         <div class="inv-btns">
-          ${window.SKINS ? `<button class="inv-primary" data-act="shop">🛒 Tienda</button>` : ''}
           <button class="class-btn" data-act="back">⬅ Volver al menú</button>
         </div>
       </div>
-      ${rankHTML(sp)}
-      <div class="inv-h">📦 Cajas <small>${S.boxes} sin abrir</small></div>
-      <section class="inv-panel">${boxesHTML}</section>
-      ${convHTML}
-      <div class="inv-tiles">
-        <div class="inv-tile"><b>${fmt(S.opened)}</b><span>Cajas abiertas</span></div>
-        <div class="inv-tile"><b>+${fmt(S.total)}</b><span>Gloria ganada con cajas</span></div>
-        <div class="inv-tile"><b>${S.best ? '+' + S.best : '—'}</b><span>Mejor caja</span></div>
-        <div class="inv-tile"><b>${fmt(S.earned)}</b><span>Cajas conseguidas en total</span></div>
-        ${framesTile()}
-        ${window.SKINS ? `<div class="inv-tile"><b>${window.SKINS.coinImg()} ${fmt(window.SKINS.coins())}</b><span>Monedas</span></div>` : ''}
-      </div>
-      ${hist}`;
+      ${tabs}
+      ${body}`;
+
+    // Montar sección de misiones si aplica
+    if (tab === 'misiones') {
+      try {
+        if (window.MISIONES && typeof window.MISIONES.renderInto === 'function') {
+          window.MISIONES.renderInto(byId('mis-host'));
+        } else if (window.MISIONES && typeof window.MISIONES.refresh === 'function') {
+          window.MISIONES.refresh();
+        }
+      } catch (e) { /* ok */ }
+    }
   }
 
   function onClick(ev) {
+    const qtyInput = ev.target.closest('#inv-open-qty');
+    if (qtyInput && ev.type === 'click') return;
     const b = ev.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
     if (act === 'back') closeInv();
+    else if (act === 'tab') { ui.tab = b.dataset.tab || 'items'; ui.msg = ''; renderScreen(); }
+    else if (act === 'focus-boxes') { ui.tab = 'items'; renderScreen(); const panel = byId('inv-open-qty'); if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     else if (act === 'shop') { if (window.SKINS) window.SKINS.open(); }
     else if (act === 'conv') { ui.msg = convertGlory(b.dataset.amt).msg; renderScreen(); }
     else if (act === 'open1') openBoxes(1);
     else if (act === 'openAll') openBoxes(Infinity);
+    else if (act === 'openN') {
+      const input = byId('inv-open-qty');
+      let n = input ? Math.floor(Number(input.value) || 1) : ui.openQty;
+      n = Math.max(1, Math.min(S.boxes, n));
+      openBoxes(n);
+    }
+    else if (act === 'qty-set') {
+      const n = Math.max(1, Math.min(S.boxes, Math.floor(Number(b.dataset.n) || 1)));
+      ui.openQty = n;
+      const input = byId('inv-open-qty');
+      if (input) input.value = n;
+      // actualizar texto del botón abrir
+      const openBtn = byId('inv-wrap') && byId('inv-wrap').querySelector('[data-act="openN"]');
+      if (openBtn) openBtn.textContent = '🎁 Abrir ' + n;
+    }
     else if (act === 'close') closeReveal();
     else if (act === 'reveal') doReveal();
   }
@@ -457,6 +651,7 @@
   function openInv() {
     byId('main-menu').style.display = 'none';
     ui.open = true; ui.msg = '';
+    if (!ui.tab) ui.tab = 'items';
     const sc = byId('inv-screen');
     sc.style.display = 'flex';
     sc.scrollTop = 0;
@@ -506,7 +701,19 @@
     let frames = [];
     try { frames = window.MARCOS && typeof window.MARCOS.rollChest === 'function' ? window.MARCOS.rollChest(n) : []; }
     catch (e) { frames = []; }
-    showReveal({ results, before, after, left: S.boxes, bonus, emotes, frames });
+    // 10 % por caja → entre 5 y 10 tickets Tabula Rasa
+    let tickets = 0;
+    try {
+      for (let i = 0; i < n; i++) {
+        if (Math.random() < 0.10) tickets += 5 + Math.floor(Math.random() * 6); // 5..10
+      }
+      if (tickets > 0 && window.Coleccion && typeof window.Coleccion.agregarTickets === 'function') {
+        tickets = window.Coleccion.agregarTickets(tickets, 'cofre') || tickets;
+      } else {
+        tickets = 0;
+      }
+    } catch (e) { tickets = 0; }
+    showReveal({ results, before, after, left: S.boxes, bonus, emotes, frames, tickets });
   }
 
   function showReveal(d) {
@@ -519,12 +726,16 @@
     m.className = 'inv-modal';
     m.innerHTML = `
       <div class="inv-reveal" role="dialog" aria-modal="true" style="--rank-rgb:${rk ? esc(rk.rgb) : '251,146,60'}">
-        <div class="inv-stage" id="inv-stage">
-          <button class="inv-boxbtn shake" id="inv-boxbtn" data-act="reveal" title="Pulsa para abrir">${boxImg()}</button>
+        <div class="inv-reveal-body">
+          <div class="inv-stage" id="inv-stage">
+            <button class="inv-boxbtn shake" id="inv-boxbtn" data-act="reveal" title="Pulsa para abrir">${boxImg()}</button>
+          </div>
+          <div class="inv-msg" id="inv-msg">${many ? `Abriendo ${d.results.length} cajas…` : 'Abriendo la caja…'}</div>
         </div>
-        <div class="inv-msg" id="inv-msg">${many ? `Abriendo ${d.results.length} cajas…` : 'Abriendo la caja…'}</div>
-        <div class="inv-after" id="inv-after" hidden></div>
-        <div class="inv-actions" id="inv-actions" hidden></div>
+        <div class="inv-reveal-foot">
+          <div class="inv-after" id="inv-after" hidden></div>
+          <div class="inv-actions" id="inv-actions" hidden></div>
+        </div>
       </div>`;
     byId('inv-screen').appendChild(m);
     wireFallbacks(m);
@@ -565,22 +776,50 @@
     const total = d.results.reduce((a, b) => a + b, 0);
     const many = d.results.length > 1;
     const max = Math.max.apply(null, d.results);
+    const min = Math.min.apply(null, d.results);
+    const avg = Math.round(total / d.results.length);
+
+    const skinsHtml = (window.SKINS && d.bonus && typeof window.SKINS.describeBonus === 'function')
+      ? window.SKINS.describeBonus(d.bonus) : '';
+    const framesHtml = framesHTML(d.frames);
+    const emotesHtml = emotesHTML(d.emotes);
+    const ticketsHtml = d.tickets
+      ? `<div class="inv-emote inv-ticket"><span><b>🎟️ +${d.tickets} tickets Tabula Rasa</b><small>Listos para Invocar personajes</small></span></div>`
+      : '';
+    const hasLoot = !!(skinsHtml || framesHtml || emotesHtml || ticketsHtml);
+
+    const sumHtml = many ? `
+      <div class="inv-sum">
+        <div><b>${d.results.length}</b><span>Cajas</span></div>
+        <div><b>${avg}</b><span>Media</span></div>
+        <div><b>${max}</b><span>Mejor</span></div>
+      </div>
+      <div class="inv-chips">${d.results.map(p => `<i${p === max && p >= 45 ? ' class="top"' : ''}>+${p}</i>`).join('')}</div>
+    ` : '';
 
     stage.innerHTML = `<div class="inv-prize">
       <div class="inv-plus">+<span id="inv-num">0</span></div>
       <small>puntos de gloria${many ? ` · ${d.results.length} cajas` : ''}</small>
-      ${many ? `<div class="inv-chips">${d.results.map(p => `<i${p === max && p >= 45 ? ' class="top"' : ''}>+${p}</i>`).join('')}</div>` : ''}
-      ${window.SKINS && d.bonus ? window.SKINS.describeBonus(d.bonus) : ''}
-      ${emotesHTML(d.emotes)}
-      ${framesHTML(d.frames)}
+      ${sumHtml}
+      ${hasLoot ? `<div class="inv-loot">
+        <div class="inv-loot-h">Recompensas extra</div>
+        ${skinsHtml || ''}
+        ${framesHtml || ''}
+        ${emotesHtml || ''}
+        ${ticketsHtml || ''}
+      </div>` : ''}
     </div>`;
     countUp(byId('inv-num'), total);
-    byId('inv-msg').textContent = !many && total >= 45 ? '¡Caja de oro! 🌟' : (!many && total <= 5 ? 'Mala suerte… la próxima será mejor.' : '');
+    const msg = byId('inv-msg');
+    if (msg) {
+      msg.textContent = many
+        ? (max >= 45 ? `¡Buena racha! Mejor caja +${max}` : `Media +${avg} · mejor +${max} · peor +${min}`)
+        : (total >= 45 ? '¡Caja de oro! 🌟' : (total <= 5 ? 'Mala suerte… la próxima será mejor.' : ''));
+    }
 
-    // Barra de rango antes → después
     const after = byId('inv-after');
     const b = d.before, a = d.after;
-    if (a) {
+    if (a && after) {
       const up = b && b.rank.name !== a.rank.name;
       after.innerHTML = `
         <div class="pf-xp"><i id="inv-xp" style="width:${b ? b.rank.pct : a.rank.pct}%"></i></div>
@@ -592,10 +831,12 @@
     }
 
     const act = byId('inv-actions');
-    act.innerHTML = `${d.left > 0 ? `<button class="inv-primary" data-act="open1">🎁 Abrir otra (${d.left})</button>` : ''}
-      <button class="class-btn" data-act="close">Cerrar</button>`;
-    act.hidden = false;
-    renderScreen();   // el fondo ya muestra las cajas y la gloria actualizadas
+    if (act) {
+      act.innerHTML = `${d.left > 0 ? `<button class="inv-primary" data-act="open1">🎁 Abrir otra (${d.left})</button>` : ''}
+        <button class="class-btn" data-act="close">Cerrar</button>`;
+      act.hidden = false;
+    }
+    renderScreen();
   }
 
   function closeReveal() {

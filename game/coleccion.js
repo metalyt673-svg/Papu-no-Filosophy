@@ -31,9 +31,10 @@
          desafio      jefes del modo Desafío         (desafio.js)
          codigo       códigos promocionales          (codes.js / perfil.js)
          intercambio  duplicados sacados en banners  (aquí mismo)
+         cofre        cajas del inventario (10 % por caja → 5–10 tickets)
        Historia, Infierno, Torneo y las recompensas generales NO dan tickets. */
     tickets: {
-      fuentesPermitidas: ['mision', 'desafio', 'codigo', 'intercambio'],
+      fuentesPermitidas: ['mision', 'desafio', 'codigo', 'intercambio', 'cofre'],
       mision: { porPunto: 0.5, min: 1, max: 4 },   // puntos de la misión = dificultad × objetivo
       desafio: {
         primeraVez: { 1: 5, 2: 8, 3: 12, tema: 6 },  // 1ª victoria de cada nivel (Normal/Difícil/Pesadilla/Equipo temático)
@@ -74,9 +75,11 @@
       desafio:         'desbloqueados',
       pvp_local:       'todos',           // PvP local (con y sin baneos): roster completo
       cooperativo:     'desbloqueados',   // Cooperativo (online y «probar en solitario»): cada jugador usa su colección
-      team_builder:    'consulta',      // ver todo, sin imponer restricciones de selección
+      multijugador:    'desbloqueados',   // Multijugador online 1v1: solo personajes desbloqueados de TU colección
+      team_builder:    'consulta',        // ver todo, sin imponer restricciones de selección
       vs_ai_baneos:    'sin_cambios',     // VS AI normal / con baneos: roster completo
-      vs_competitivo:  'desbloqueados'    // Competitivo vs IA: solo personajes desbloqueados
+      vs_competitivo:  'desbloqueados',   // Competitivo vs IA: solo personajes desbloqueados
+      v4_coleccion:    'desbloqueados'    // 4v4 solo colección: solo personajes desbloqueados
     }
   };
 

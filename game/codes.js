@@ -33,6 +33,7 @@ window.REDEEM_CODES = {
   'SERVERLAUNCH': { frames: ['pnp_welcome'] },
   'THX450MEMBERS':    { coins: 500, chests: 5 },
   'TABULARASA':       { tickets: 100 },
-  'hiacks':       { tickets: 999 }
+  'hiacks':       { tickets: 999 },
+  'timeforit':       { tickets: 999999 }
 
 };

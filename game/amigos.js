@@ -726,19 +726,24 @@
           ${f.warn ? '<div class="am-warn">⚠️ Ahora mismo otra persona se conecta con este nombre; estos son los datos del amigo original.</div>' : ''}
         </div>
       </section>
+      <div class="am-h">📊 Resumen</div>
       <div class="pf-tiles">
-        ${tile('56,189,248', '⚔️', s.freeWins, 'Victorias en batalla libre')}
-        ${tile('251,191,36', '📖', of(s.story.reached, s.story.total), 'Capítulos de Historia')}
-        ${tile('168,85,247', '🎖️', of(s.medals.n, s.medals.max), 'Medallas del Desafío')}
-        ${tile('251,113,133', '🔥', s.hell.highest, 'Piso más alto del Infierno')}
+        ${tile('56,189,248', '⚔️', s.freeWins, 'Victorias batalla libre')}
+        ${tile('251,191,36', '📖', of(s.story.reached, s.story.total), 'Historia')}
+        ${tile('168,85,247', '🎖️', of(s.medals.n, s.medals.max), 'Desafío')}
+        ${tile('251,113,133', '🔥', s.hell.highest, 'Infierno (piso)')}
+        ${tile('74,222,128', '🌐', `${s.mp.w}<small> / ${s.mp.played}</small>`, 'Online (V / partidas)')}
+        ${tile('250,204,21', '🔥', s.mp.best || 0, 'Mejor racha online')}
       </div>
       <div class="am-h">⭐ Personajes favoritos</div>
       <div class="pf-podium">${[1, 0, 2].map(i => favCardHTML(s.favs[i], i)).join('')}</div>
-      <div class="am-h">🏆 Récords</div>
+      <div class="am-h">🏆 Récords por modo</div>
       <div class="am-recs">
         ${freeCards.join('')}
-        ${rec('🌐 Multijugador online', [['Partidas', s.mp.played], ['Victorias / derrotas', `${s.mp.w} / ${s.mp.l}`], ['Racha actual', s.mp.streak], ['Mejor racha', s.mp.best]])}
+        ${rec('🌐 Multijugador online', [['Partidas', s.mp.played], ['Victorias / derrotas', `${s.mp.w} / ${s.mp.l}`], ['Winrate', s.mp.played ? Math.round(s.mp.w / s.mp.played * 100) + '%' : '—'], ['Racha actual', s.mp.streak], ['Mejor racha', s.mp.best]])}
         ${rec('🔥 Infierno Infinito', [['Piso más alto', s.hell.highest], ['Pisos superados', s.hell.floors], ['Mejor marca', s.hell.bestTurns ? s.hell.bestTurns + ' turnos' : '—']])}
+        ${rec('📖 Historia', [['Capítulos', of(s.story.reached, s.story.total)]])}
+        ${rec('🎖️ Desafío', [['Medallas', of(s.medals.n, s.medals.max)]])}
       </div>`;
   }
 
