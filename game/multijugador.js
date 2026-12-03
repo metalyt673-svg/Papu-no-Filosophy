@@ -400,6 +400,24 @@
     el.style.color = isError ? '#fca5a5' : '';
   }
 
+
+  /* Mensajes de error de red comprensibles (y el error real en la consola del navegador, F12). */
+  function netErrorText(err) {
+    const t = (err && (err.type || err.message)) || 'desconocido';
+    try { console.error('[multijugador] error de red:', err); } catch (e) { /* ignorar */ }
+    const hints = {
+      'network': 'No se pudo contactar con el servidor de salas. Revisa tu conexión a internet, la VPN o el antivirus/firewall.',
+      'server-error': 'El servidor de salas no responde ahora mismo. Inténtalo de nuevo en unos minutos.',
+      'socket-error': 'Se cortó la conexión con el servidor de salas. Inténtalo de nuevo.',
+      'socket-closed': 'Se cerró la conexión con el servidor de salas. Inténtalo de nuevo.',
+      'webrtc': 'No se pudo abrir la conexión directa con el otro jugador (red o firewall).',
+      'negotiation-failed': 'No se pudo abrir la conexión directa con el otro jugador (red o firewall).',
+      'browser-incompatible': 'Este navegador no admite WebRTC. Prueba con Chrome, Edge o Firefox actualizados.',
+      'unavailable-id': 'Ese código de sala ya está en uso. Inténtalo de nuevo.'
+    };
+    return (hints[t] || 'Error de conexión') + ' (' + t + ')';
+  }
+
   function resetNetwork() {
     MP.leaving = true;
     if (MP.pingTimer) { clearInterval(MP.pingTimer); MP.pingTimer = null; }
@@ -475,7 +493,14 @@
       try { peer = new window.Peer(ID_PREFIX + code, { debug: 0 }); }
       catch (e) { return failLobby('No se pudo crear la sala: ' + e.message); }
       MP.peer = peer;
+      let roomOpened = false;
+      const openTimer = setTimeout(() => {
+        if (!roomOpened && MP.peer === peer && !MP.active) failLobby('No se pudo contactar con el servidor de salas (tiempo agotado). Revisa tu conexión a internet, la VPN o el firewall.');
+      }, 15000);
+      // Si el servidor de salas corta la conexión con el anfitrión, se vuelve a registrar la sala.
+      peer.on('disconnected', () => { if (roomOpened && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignorar */ } } });
       peer.on('open', () => {
+        roomOpened = true; clearTimeout(openTimer);
         MP.code = code;
         byId('mp-step-choose').style.display = 'none';
         byId('mp-step-wait').style.display = '';
@@ -490,12 +515,13 @@
         attachConn(conn);
       });
       peer.on('error', err => {
+        clearTimeout(openTimer);
         if (err && err.type === 'unavailable-id' && attempt < 5) {
           try { peer.destroy(); } catch (e) { /* ignorar */ }
           return tryCreate(attempt + 1);
         }
         if (MP.active) return;   // errores tardíos durante la partida los gestiona onClose
-        failLobby('Error de conexión: ' + ((err && (err.type || err.message)) || 'desconocido'));
+        failLobby(netErrorText(err));
       });
     };
     tryCreate(0);
@@ -526,7 +552,7 @@
       clearTimeout(timer);
       if (MP.active) return;
       const t = err && err.type;
-      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : 'Error de conexión: ' + (t || (err && err.message) || 'desconocido'));
+      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : netErrorText(err));
     });
   }
 
