@@ -49,11 +49,39 @@
   }
 
   const BOX_IMG     = 'personajes/caja.jpg';
+  const BOXES_FOLDER = 'items/boxes/';
   const KEY         = 'batalla-inventario';
   const GLORY_MIN   = 1;
   const GLORY_MAX   = 50;
   const REQUIRE_WIN = false;   // false: una caja por cada partida terminada (gana o pierdas)
   const HISTORY_MAX = 12;
+
+  const SPECIAL_CHESTS = {
+    coin_box: { name: 'Cofre de monedas', img: 'coin_box.png', desc: 'Solo monedas de la tienda.',
+      rewards: [{ type: 'coins', min: 100, max: 250 }] },
+    blue_box: { name: 'Cofre azul', img: 'blue_box.png', desc: 'Tickets y monedas.',
+      rewards: [{ type: 'tickets', min: 2, max: 5 }, { type: 'coins', min: 30, max: 80, chance: 0.6 }] },
+    green_box: { name: 'Cofre verde', img: 'green_box.png', desc: 'Gloria y tickets.',
+      rewards: [{ type: 'glory', min: 20, max: 45 }, { type: 'tickets', min: 1, max: 3, chance: 0.7 }] },
+    grey_box: { name: 'Cofre gris', img: 'grey_box.png', desc: 'Recompensas básicas.',
+      rewards: [{ type: 'glory', min: 5, max: 20 }, { type: 'coins', min: 10, max: 40, chance: 0.5 }] },
+    black_gift_box: { name: 'Regalo oscuro', img: 'black_gift_box.png', desc: 'Arena, tickets o monedas.',
+      rewards: [{ type: 'arena', min: 15, max: 40, chance: 0.45 }, { type: 'tickets', min: 3, max: 8, chance: 0.4 }, { type: 'coins', min: 80, max: 180, chance: 0.5 }] },
+    white_gift_box: { name: 'Regalo blanco', img: 'white_gift_box.png', desc: 'Gloria, monedas y tickets.',
+      rewards: [{ type: 'glory', min: 15, max: 35 }, { type: 'coins', min: 40, max: 100 }, { type: 'tickets', min: 1, max: 4, chance: 0.55 }] },
+    daily_box: { name: 'Cofre diario', img: 'daily_box.png', desc: 'Recompensa ligera.',
+      rewards: [{ type: 'coins', min: 25, max: 60 }, { type: 'tickets', min: 1, max: 2, chance: 0.5 }, { type: 'glory', min: 8, max: 18, chance: 0.4 }] },
+    novice_box: { name: 'Cofre novato', img: 'novice_box.png', desc: 'Monedas y tickets para empezar.',
+      rewards: [{ type: 'coins', min: 50, max: 120 }, { type: 'tickets', min: 2, max: 4 }] },
+    item_box: { name: 'Cofre de objetos', img: 'item_box.png', desc: 'Marcos, emotes o monedas.',
+      rewards: [{ type: 'frame', chance: 0.55 }, { type: 'emote', chance: 0.35 }, { type: 'coins', min: 20, max: 60, chance: 0.5 }] },
+    sheen_item_box: { name: 'Cofre reluciente', img: 'sheen_item_box.png', desc: 'Tickets, arena y marcos.',
+      rewards: [{ type: 'tickets', min: 3, max: 7 }, { type: 'arena', min: 10, max: 25, chance: 0.5 }, { type: 'frame', chance: 0.4 }] },
+    costume_box: { name: 'Cofre de disfraces', img: 'costume_box.png', desc: 'Elige 1 skin entre 3.',
+      mode: 'choose_skin', skinCount: 3, allow: null },
+    big_costume_box: { name: 'Gran cofre de disfraces', img: 'big_costume_box.png', desc: 'Elige 1 skin épica/legendaria/evento entre 3.',
+      mode: 'choose_skin', skinCount: 3, allow: ['epic', 'legend', 'event'] }
+  };
 
   /* Conversión de gloria sobrante en monedas de la tienda */
   const CONVERT_RATE      = 2;     // gloria necesaria para 1 moneda (2 -> 10 gloria = 5 monedas)
@@ -81,8 +109,16 @@
     let d = {};
     try { d = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { d = {}; }
     const n = v => Math.max(0, Math.min(1e9, Math.floor(Number(v)) || 0));
+    const chests = {};
+    if (d.chests && typeof d.chests === 'object') {
+      Object.keys(d.chests).forEach(k => {
+        const v = Math.max(0, Math.min(1e6, Math.floor(Number(d.chests[k]) || 0)));
+        if (v > 0) chests[k] = v;
+      });
+    }
     return {
-      boxes: n(d.boxes),      // cajas sin abrir
+      boxes: n(d.boxes),      // cajas de gloria
+      chests,                 // cofres especiales
       earned: n(d.earned),    // cajas conseguidas en total
       opened: n(d.opened),    // cajas abiertas
       total: n(d.total),      // gloria total ganada con cajas
@@ -178,6 +214,13 @@
     @media (max-width:600px){.inv-chip{top:10px;right:10px;padding:5px}.inv-chip-txt{display:none}}
 
     /* ---------- Pantalla ---------- */
+    .inv-skin-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;width:100%;margin-top:12px}
+    .inv-skin-opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px;border-radius:14px;cursor:pointer;
+      border:1px solid var(--c,#fbbf24);background:rgba(15,23,42,.85);color:#e2e8f0;font:inherit}
+    .inv-skin-opt:hover{transform:translateY(-2px)}
+    .inv-skin-opt img{width:72px;height:72px;object-fit:cover;border-radius:12px}
+    .inv-skin-opt b{font-size:12px}
+    .inv-skin-opt small{font-size:10px;color:#94a3b8}
     .inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;width:100%}
     .inv-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 12px;border-radius:16px;text-align:center;
       background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015)),#0f1020;border:1px solid rgba(255,255,255,.1);cursor:default}
@@ -503,6 +546,21 @@
           <small>Tienda de skins</small>
         </div>`;
 
+      const arenaN = (() => {
+        try { return window.SKINS && typeof window.SKINS.arena === 'function' ? Number(window.SKINS.arena()) || 0 : 0; }
+        catch (e) { return 0; }
+      })();
+      const arenaIco = (() => {
+        try { return window.SKINS && typeof window.SKINS.arenaImg === 'function' ? window.SKINS.arenaImg() : '<img src="items/arena_ticket.png" alt="🛡️">'; }
+        catch (e) { return '<img src="items/arena_ticket.png" alt="🛡️">'; }
+      })();
+      const arenaCard = `<div class="inv-card">
+          <div class="inv-card-ico">${arenaIco}</div>
+          <b>Tickets de Arena</b>
+          <div class="qty">${fmt(arenaN)}</div>
+          <small>PvP online · canje en Tienda</small>
+        </div>`;
+
       // Selector de apertura (solo si hay cajas)
       const openPanel = S.boxes ? `
         <div class="inv-h inv-box-panel">🎁 Abrir cajas</div>
@@ -554,9 +612,10 @@
 
       body = `
         <div class="inv-h">📦 Tu inventario</div>
-        <div class="inv-grid">${boxesCard}${ticketsCard}${coinsCard}</div>
+        <div class="inv-grid">${boxesCard}${ticketsCard}${coinsCard}${arenaCard}${specialChestCardsHTML()}</div>
         ${openPanel}
         ${framesGrid}
+        ${(window.MEDALLAS && typeof window.MEDALLAS.gridHTML === 'function') ? window.MEDALLAS.gridHTML() : ''}
         <div class="inv-tiles" style="margin-top:14px">
           <div class="inv-tile"><b>${fmt(S.opened)}</b><span>Cajas abiertas</span></div>
           <div class="inv-tile"><b>+${fmt(S.total)}</b><span>Gloria de cajas</span></div>
@@ -629,6 +688,8 @@
     else if (act === 'conv') { ui.msg = convertGlory(b.dataset.amt).msg; renderScreen(); }
     else if (act === 'open1') openBoxes(1);
     else if (act === 'openAll') openBoxes(Infinity);
+    else if (act === 'open-special') { openSpecialChest(b.dataset.chest); }
+    else if (act === 'pick-skin') { finishSkinPick(b.dataset.sid); }
     else if (act === 'openN') {
       const input = byId('inv-open-qty');
       let n = input ? Math.floor(Number(input.value) || 1) : ui.openQty;
@@ -676,6 +737,179 @@
   /* ---------------- abrir cajas ---------------- */
   let revealT = null, revealData = null;
 
+
+  function specialChestCount() {
+    S = load();
+    return Object.keys(S.chests || {}).reduce((a, k) => a + (S.chests[k] || 0), 0);
+  }
+
+  function chestImg(type) {
+    const def = SPECIAL_CHESTS[type];
+    const src = def ? (BOXES_FOLDER + def.img) : BOX_IMG;
+    return `<img src="${esc(src)}" alt="" class="inv-card-ico" decoding="async" onerror="this.style.opacity=.3">`;
+  }
+
+  function applyRewardLine(line, bag) {
+    if (!line) return;
+    if (line.chance != null && Math.random() >= line.chance) return;
+    const rnd = (a, b) => a + Math.floor(Math.random() * ((b || a) - a + 1));
+    if (line.type === 'coins') {
+      const n = rnd(line.min || 1, line.max || line.min || 1);
+      if (window.SKINS && window.SKINS.addCoins) window.SKINS.addCoins(n);
+      bag.coins = (bag.coins || 0) + n;
+    } else if (line.type === 'tickets') {
+      const n = rnd(line.min || 1, line.max || line.min || 1);
+      if (window.Coleccion && window.Coleccion.agregarTickets) {
+        bag.tickets = (bag.tickets || 0) + (window.Coleccion.agregarTickets(n, 'cofre') || n);
+      }
+    } else if (line.type === 'glory') {
+      const n = rnd(line.min || 1, line.max || line.min || 1);
+      S = load(); S.total += n; if (n > S.best) S.best = n; save();
+      bag.glory = (bag.glory || 0) + n;
+    } else if (line.type === 'arena') {
+      const n = rnd(line.min || 1, line.max || line.min || 1);
+      if (window.SKINS && window.SKINS.addArena) window.SKINS.addArena(n);
+      bag.arena = (bag.arena || 0) + n;
+    } else if (line.type === 'frame') {
+      try {
+        if (window.MARCOS && window.MARCOS.rollChest) {
+          bag.frames = (bag.frames || []).concat(window.MARCOS.rollChest(1) || []);
+        }
+      } catch (e) { /* ok */ }
+    } else if (line.type === 'emote') {
+      try {
+        if (window.Emotes && window.Emotes.rollChest) {
+          bag.emotes = (bag.emotes || []).concat(window.Emotes.rollChest(1) || []);
+        }
+      } catch (e) { /* ok */ }
+    } else if (line.type === 'skin') {
+      try {
+        if (window.SKINS && window.SKINS.grantSkin) {
+          const sk = window.SKINS.grantSkin(line.allow || null);
+          if (sk) bag.skins = (bag.skins || []).concat([sk]);
+          else if (window.SKINS.addCoins) { window.SKINS.addCoins(40); bag.coins = (bag.coins || 0) + 40; }
+        }
+      } catch (e) { /* ok */ }
+    }
+  }
+
+  function describeBag(bag) {
+    const parts = [];
+    if (bag.glory) parts.push('+' + bag.glory + ' gloria');
+    if (bag.coins) parts.push('+' + bag.coins + ' monedas');
+    if (bag.tickets) parts.push('+' + bag.tickets + ' tickets');
+    if (bag.arena) parts.push('+' + bag.arena + ' Arena');
+    (bag.skins || []).forEach(s => parts.push('🎨 ' + s.name));
+    if ((bag.frames || []).length) parts.push('🎖️ ' + bag.frames.length + ' marco(s)');
+    if ((bag.emotes || []).length) parts.push('😀 ' + bag.emotes.length + ' emote(s)');
+    return parts.join(' · ') || 'Sin recompensas';
+  }
+
+  function openSpecialChest(type) {
+    const def = SPECIAL_CHESTS[type];
+    if (!def) return;
+    S = load();
+    if (!(S.chests && S.chests[type] > 0)) return;
+    S.chests[type]--;
+    if (S.chests[type] <= 0) delete S.chests[type];
+    S.opened = (S.opened || 0) + 1;
+    save();
+
+    if (def.mode === 'choose_skin') {
+      const opts = (window.SKINS && window.SKINS.peekSkins)
+        ? window.SKINS.peekSkins(def.skinCount || 3, def.allow || null) : [];
+      if (!opts.length) {
+        if (window.SKINS && window.SKINS.addCoins) window.SKINS.addCoins(80);
+        showSpecialReveal(def, { coins: 80, note: 'Sin skins nuevas disponibles · +80 monedas' });
+        return;
+      }
+      showSkinChoice(def, type, opts);
+      return;
+    }
+    const bag = {};
+    (def.rewards || []).forEach(line => applyRewardLine(line, bag));
+    showSpecialReveal(def, bag);
+  }
+
+  function showSkinChoice(def, type, opts) {
+    closeReveal();
+    const m = document.createElement('div');
+    m.id = 'inv-modal';
+    m.className = 'inv-modal';
+    m.innerHTML = `
+      <div class="inv-reveal" role="dialog" aria-modal="true">
+        <div class="inv-reveal-body">
+          <div class="inv-prize">
+            <div class="inv-plus" style="font-size:28px">Elige una skin</div>
+            <small>${esc(def.name)}</small>
+            <div class="inv-skin-pick">${opts.map(s => `
+              <button type="button" class="inv-skin-opt" data-act="pick-skin" data-sid="${esc(s.id)}" style="--c:${esc(s.rarityColor || '#fbbf24')}">
+                <img src="${esc(s.img)}" alt="" onerror="this.style.opacity=.3">
+                <b>${esc(s.name)}</b>
+                <small>${esc(s.rarityLabel || s.rarity || '')}</small>
+              </button>`).join('')}</div>
+          </div>
+        </div>
+        <div class="inv-reveal-foot">
+          <div class="inv-actions" hidden></div>
+        </div>
+      </div>`;
+    byId('inv-screen').appendChild(m);
+  }
+
+  function finishSkinPick(skinId) {
+    let sk = null;
+    try { if (window.SKINS && window.SKINS.grantSkinId) sk = window.SKINS.grantSkinId(skinId); } catch (e) {}
+    closeReveal();
+    const bag = sk ? { skins: [sk] } : { coins: 50 };
+    if (!sk && window.SKINS && window.SKINS.addCoins) window.SKINS.addCoins(50);
+    showSpecialReveal({ name: 'Disfraz obtenido' }, bag);
+  }
+
+  function showSpecialReveal(def, bag) {
+    closeReveal();
+    const m = document.createElement('div');
+    m.id = 'inv-modal';
+    m.className = 'inv-modal';
+    const skinsHtml = (bag.skins || []).map(s =>
+      `<div class="inv-emote"><img src="${esc(s.img)}" alt=""><span><b>🎨 ${esc(s.name)}</b><small>${esc(s.rarityLabel || '')}</small></span></div>`
+    ).join('');
+    m.innerHTML = `
+      <div class="inv-reveal" role="dialog" aria-modal="true">
+        <div class="inv-reveal-body">
+          <div class="inv-prize">
+            <div class="inv-plus" style="font-size:30px">🎁 ${esc(def.name || 'Cofre')}</div>
+            <small>${esc(describeBag(bag))}</small>
+            ${bag.note ? `<small>${esc(bag.note)}</small>` : ''}
+            ${skinsHtml}
+            ${typeof framesHTML === 'function' ? framesHTML(bag.frames) : ''}
+            ${typeof emotesHTML === 'function' ? emotesHTML(bag.emotes) : ''}
+          </div>
+        </div>
+        <div class="inv-reveal-foot">
+          <div class="inv-actions"><button class="inv-primary" data-act="close">Cerrar</button></div>
+        </div>
+      </div>`;
+    byId('inv-screen').appendChild(m);
+    try { if (window.MEDALLAS && window.MEDALLAS.onChestOpened) window.MEDALLAS.onChestOpened(1); } catch (e) {}
+    renderScreen();
+  }
+
+  function specialChestCardsHTML() {
+    S = load();
+    const ids = Object.keys(S.chests || {}).filter(id => S.chests[id] > 0 && SPECIAL_CHESTS[id]);
+    if (!ids.length) return '';
+    return ids.map(id => {
+      const def = SPECIAL_CHESTS[id];
+      return `<button type="button" class="inv-card clickable" data-act="open-special" data-chest="${esc(id)}" title="${esc(def.desc || '')}">
+        ${chestImg(id)}
+        <b>${esc(def.name)}</b>
+        <div class="qty">×${S.chests[id]}</div>
+        <small>Pulsa para abrir</small>
+      </button>`;
+    }).join('');
+  }
+
   function openBoxes(want) {
     if (byId('inv-modal')) return;
     S = load();
@@ -714,6 +948,7 @@
       }
     } catch (e) { tickets = 0; }
     showReveal({ results, before, after, left: S.boxes, bonus, emotes, frames, tickets });
+    try { if (window.MEDALLAS && typeof window.MEDALLAS.onChestOpened === 'function') window.MEDALLAS.onChestOpened(n); } catch (e) { /* ok */ }
   }
 
   function showReveal(d) {
@@ -873,6 +1108,18 @@
     open: openInv,
     bonusGlory, convertGlory, convertInfo,
     add(n) { S = load(); S.boxes += Math.max(0, Math.floor(Number(n)) || 0); S.earned += Math.max(0, Math.floor(Number(n)) || 0); save(); refreshChip(); if (ui.open) renderScreen(); },
+    addChest(type, n) {
+      n = Math.max(0, Math.floor(Number(n)) || 0);
+      if (!n || !SPECIAL_CHESTS[type]) return 0;
+      S = load();
+      if (!S.chests) S.chests = {};
+      S.chests[type] = (S.chests[type] || 0) + n;
+      S.earned += n;
+      save(); refreshChip(); if (ui.open) renderScreen();
+      return n;
+    },
+    chestTypes: () => Object.keys(SPECIAL_CHESTS).map(id => Object.assign({ id }, SPECIAL_CHESTS[id])),
+
     refresh() { S = load(); refreshChip(); if (ui.open) renderScreen(); },
     load
   };

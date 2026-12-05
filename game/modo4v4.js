@@ -882,6 +882,12 @@
           if (area) area.innerHTML = '<div class="small">Batalla 4v4 finalizada.</div>';
           updateTurnInfo();
           renderV4UI();
+          // p2 eliminado → gana el jugador 1 (Squad Medal)
+          try {
+            if (p === 'p2' && window.MEDALLAS && typeof window.MEDALLAS.onSquadWin === 'function') {
+              window.MEDALLAS.onSquadWin();
+            }
+          } catch (e) { /* ok */ }
           return true;
         }
       }

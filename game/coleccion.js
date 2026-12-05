@@ -34,7 +34,7 @@
          cofre        cajas del inventario (10 % por caja → 5–10 tickets)
        Historia, Infierno, Torneo y las recompensas generales NO dan tickets. */
     tickets: {
-      fuentesPermitidas: ['mision', 'desafio', 'codigo', 'intercambio', 'cofre'],
+      fuentesPermitidas: ['mision', 'desafio', 'codigo', 'intercambio', 'cofre', 'arena'],
       mision: { porPunto: 0.5, min: 1, max: 4 },   // puntos de la misión = dificultad × objetivo
       desafio: {
         primeraVez: { 1: 5, 2: 8, 3: 12, tema: 6 },  // 1ª victoria de cada nivel (Normal/Difícil/Pesadilla/Equipo temático)
@@ -330,6 +330,7 @@
     const resultados = [];
     for (let i = 0; i < cantidad; i++) resultados.push(tirarUna(banner));
     guardar();
+    try { if (window.MEDALLAS && typeof window.MEDALLAS.onGachaPull === 'function') window.MEDALLAS.onGachaPull(); } catch (e) { /* ok */ }
     return { ok: true, resultados, tiradasGratis: estado.tiradasGratis, ticketsTabulaRasa: estado.ticketsTabulaRasa, ticketsGastados };
   }
 

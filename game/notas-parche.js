@@ -12,6 +12,20 @@
 const PATCH_NOTES = [
 
 {
+  version: 'v1.15',
+  date: '05/12/26',
+  summary: 'REVAMP de Naruto Uzumaki: de atacante genérico a carry de media partida con buffer ofensivo de equipo (clones), modo Kurama y ulti con sangrado.',
+  changes: [
+    { type: 'ajuste', target: 'Naruto - Rol', desc: 'Sigue siendo Atacante / Soporte, pero ahora el soporte es real: los clones bufan a todo el equipo y Kurama lo prepara para el asalto.' },
+    { type: 'ajuste', target: 'Naruto - Estadísticas base', desc: 'VIDA 142 (antes 135). ATQ 28 (antes 30). DEF 19 (antes 20). VEL 29 (antes 30). Más vida a costa de un perfil algo menos agresivo en bruto.' },
+    { type: 'buff', target: 'Naruto - Rasengan', desc: 'Poder subido de 20 a 23. Sigue siendo su ataque básico fiable para mantener presión tras el setup.' },
+    { type: 'buff', target: 'Naruto - Kage Bunshin no Jutsu', desc: 'Antes: +8 ATQ solo a sí mismo durante 3 turnos. Ahora: +6 ATQ a TODO el equipo durante 2 turnos (CD 3).' },
+    { type: 'ajuste', target: 'Naruto - Chakra de Kurama', desc: 'Antes: solo curaba un 25% de su vida máxima (CD 4). Ahora: cura un 18%, gana +8 ATQ y +5 DEF durante 3 turnos (CD 5). Menos cura pura, más modo combate.' },
+    { type: 'buff', target: 'Naruto - ULTI: Fūton Rasenshuriken', desc: 'Poder 27 (antes 30, compensado con más utilidades). -8 DEF durante 3 turnos (antes -6). Nuevo sangrado de chakra: 5 de daño durante 2 turnos. CD bajado de 6 a 5.' }
+  ]
+},
+
+{
   version: 'v1.14',
   date: '29/11/26',
   summary: 'REVAMP de Secre: pasa de atacante a soporte-debilitadora (Secre Swallowtail), con barreras para el equipo, silencio total y tres mecánicas nuevas en el juego.',

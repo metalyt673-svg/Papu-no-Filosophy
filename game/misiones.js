@@ -218,6 +218,7 @@
     save();
     refreshAll();
     if (window.SFX) SFX.play('enhorabuena');
+    try { if (window.MEDALLAS && typeof window.MEDALLAS.onMissionClaim === 'function') window.MEDALLAS.onMissionClaim(); } catch (e) { /* ok */ }
     return '🎉 Recompensa reclamada.';
   }
 

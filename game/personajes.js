@@ -12008,18 +12008,20 @@ const CHARACTERS = [
   name: 'Naruto Uzumaki',
   img: 'personajes/naruto.gif',
   classes: ['atacante', 'soporte'],
-  hp: 135,
-  atk: 30,
-  def: 20,
-  spd: 30,
+  // Rol: carry de media partida + buffer ofensivo de equipo (clones).
+  // No es el que más pega al turno 1, pero escala con setup y ayuda al resto.
+  hp: 142,
+  atk: 28,
+  def: 19,
+  spd: 29,
 
   moves: [
     {
       id: 'rasengan',
       name: 'Rasengan',
-      power: 20,
+      power: 23,
       acc: 0.95,
-      desc: 'Concentra chakra en su mano y golpea al enemigo con una poderosa esfera de energía.',
+      desc: 'Esfera de chakra concentrado. Golpe fiable para mantener presión tras los clones.',
       baseCooldown: 0,
       type: 'attack',
       effect: null
@@ -12029,13 +12031,14 @@ const CHARACTERS = [
       name: 'Kage Bunshin no Jutsu',
       power: 0,
       acc: 1.0,
-      desc: 'Crea clones de sombra para aumentar su ATK durante 3 turnos.',
+      desc: 'Clones de sombra: +6 ATK a TODO el equipo durante 2 turnos. Prepara el asalto en grupo.',
       baseCooldown: 3,
       type: 'support',
+      aoe: true,
       effect: {
         type: 'tempAtk',
-        value: 8,
-        duration: 3
+        value: 6,
+        duration: 2
       }
     },
     {
@@ -12043,29 +12046,39 @@ const CHARACTERS = [
       name: 'Chakra de Kurama',
       power: 0,
       acc: 1.0,
-      desc: 'El chakra del Kyūbi regenera un 25% de la vida máxima de Naruto.',
-      baseCooldown: 4,
+      desc: 'Modo chakra del Kyūbi: se cura un 18% de su vida máx., +8 ATK y +5 DEF durante 3 turnos.',
+      baseCooldown: 5,
       type: 'support',
-      effect: {
-        type: 'selfHealPct',
-        value: 0.25
-      }
+      effects: [
+        { type: 'selfHealPct', value: 0.18 },
+        { type: 'tempAtk', value: 8, duration: 3 },
+        { type: 'tempDef', value: 5, duration: 3 }
+      ]
     },
     {
       id: 'rasenshuriken',
       name: 'ULTI: Fūton Rasenshuriken',
-      power: 30,
+      power: 27,
       acc: 0.90,
-      desc: 'Lanza un devastador Rasenshuriken que reduce la DEF del enemigo.',
-      baseCooldown: 6,
+      desc: 'Rasenshuriken de viento: daño alto, -8 DEF (3 turnos) y sangrado de chakra (5 dmg × 2 turnos).',
+      baseCooldown: 5,
       type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'def',
-        value: 6,
-        prob: 1.0,
-        duration: 3
-      }
+      effects: [
+        {
+          type: 'debuff',
+          stat: 'def',
+          value: 8,
+          prob: 1.0,
+          duration: 3
+        },
+        {
+          type: 'damageOverTime',
+          status: 'bleed',
+          value: 5,
+          duration: 2,
+          prob: 1.0
+        }
+      ]
     }
   ]
 },

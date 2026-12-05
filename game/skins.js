@@ -1228,6 +1228,14 @@
   const COIN_IMG = 'personajes/papucoin.png';                  // imagen de la moneda
   const SKIN_CHEST_IMG = 'personajes/cofre.png';               // imagen del cofre de skin garantizada
   const KEY = 'batalla-skins';
+  const ARENA_IMG = 'items/arena_ticket.png';
+  /* Cambio Arena → monedas / tickets (tienda online) */
+  const ARENA_OFFERS = [
+    { id: 'coins50',  cost: 20,  type: 'coins',   amount: 50,  label: '50 monedas' },
+    { id: 'coins150', cost: 50,  type: 'coins',   amount: 150, label: '150 monedas' },
+    { id: 'tk1',      cost: 30,  type: 'tickets', amount: 1,   label: '1 ticket Tabula Rasa' },
+    { id: 'tk5',      cost: 120, type: 'tickets', amount: 5,   label: '5 tickets Tabula Rasa' }
+  ];
 
   /* ---------------- utilidades ---------------- */
   const byId = id => document.getElementById(id);
@@ -1238,6 +1246,7 @@
 
   const isAvailable = s => s.rarity !== 'event' || !!EVENT_ACTIVE[s.id];   // ¿se puede conseguir ahora?
   const coinImg = () => `<img class="sk-coin-i" src="${esc(COIN_IMG)}" alt="🪙" onerror="this.replaceWith(document.createTextNode('🪙'))">`;
+  const arenaImg = () => `<img class="sk-coin-i sk-arena-i" src="${esc(ARENA_IMG)}" alt="🛡️" onerror="this.replaceWith(document.createTextNode('🛡️'))">`;
   const skinById = id => SKIN_CATALOG.find(s => s.id === id) || null;
   const priceOf = s => Number(s.price) > 0 ? Number(s.price) : (PRICES[s.rarity] || PRICES.common);
   const rarityOf = s => RARITY[s.rarity] || RARITY.common;
@@ -1257,7 +1266,10 @@
     }
     return {
       coins: Math.max(0, Math.min(1e9, Math.floor(Number(d.coins)) || 0)),
+      arena: Math.max(0, Math.min(1e9, Math.floor(Number(d.arena)) || 0)),
       earned: Math.max(0, Math.floor(Number(d.earned)) || 0),
+      dailyClaim: Math.floor(Number(d.dailyClaim)) || 0,
+      weeklyClaim: String(d.weeklyClaim || ''),
       owned, selected,
       shop: { day: Math.floor(Number(d.shop && d.shop.day)) || 0, ids: (d.shop && Array.isArray(d.shop.ids)) ? d.shop.ids.filter(x => typeof x === 'string') : [] }
     };
@@ -1265,7 +1277,7 @@
   let S = load();
   function save() {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ coins: S.coins, earned: S.earned, owned: Object.keys(S.owned), selected: S.selected, shop: S.shop }));
+      localStorage.setItem(KEY, JSON.stringify({ coins: S.coins, arena: S.arena, earned: S.earned, dailyClaim: S.dailyClaim || 0, weeklyClaim: S.weeklyClaim || '', owned: Object.keys(S.owned), selected: S.selected, shop: S.shop }));
     } catch (e) { /* modo privado */ }
   }
 
@@ -1321,6 +1333,160 @@
     n = Math.max(0, Math.floor(Number(n)) || 0);
     S = load(); S.coins += n; S.earned += n; save(); refreshChip();
     return n;
+  }
+
+  function addArena(n) {
+    n = Math.max(0, Math.floor(Number(n)) || 0);
+    S = load(); S.arena = (S.arena || 0) + n; save(); refreshChip();
+    try { if (window.INVENTARIO && window.INVENTARIO.refresh) window.INVENTARIO.refresh(); } catch (e) { /* ok */ }
+    return n;
+  }
+  function arena() { return load().arena || 0; }
+
+  function buyArenaOffer(offerId) {
+    S = load();
+    const o = ARENA_OFFERS.find(x => x.id === offerId);
+    if (!o) return { ok: false, msg: 'Oferta no válida.' };
+    if ((S.arena || 0) < o.cost) return { ok: false, msg: `Te faltan ${fmt(o.cost - (S.arena || 0))} tickets de Arena.` };
+    if (o.type === 'tickets') {
+      if (!(window.Coleccion && typeof window.Coleccion.agregarTickets === 'function')) {
+        return { ok: false, msg: 'La colección no está disponible para dar tickets.' };
+      }
+    }
+    S.arena -= o.cost;
+    save();
+    if (o.type === 'coins') {
+      addCoins(o.amount);
+      return { ok: true, msg: `🛡️ −${o.cost} Arena → ${coinImg()} +${o.amount} monedas` };
+    }
+    window.Coleccion.agregarTickets(o.amount, 'arena'); // canje tienda Arena
+    refreshChip();
+    return { ok: true, msg: `🛡️ −${o.cost} Arena → 🎟️ +${o.amount} ticket(s) Tabula Rasa` };
+  }
+
+  function arenaShopHTML() {
+    S = load();
+    const offers = ARENA_OFFERS.map(o => {
+      const can = (S.arena || 0) >= o.cost;
+      return `<div class="sk-arena-offer">
+        <div class="sk-arena-offer-top">${arenaImg()} <b>${o.cost}</b> <span>→</span> <b>${esc(o.label)}</b></div>
+        <button class="sk-btn" data-act="buyArena" data-offer="${esc(o.id)}" ${can ? '' : 'disabled'}>Canjear</button>
+      </div>`;
+    }).join('');
+    return `<div class="sk-arena-box">
+      <div class="sk-arena-head">
+        <h3>🛡️ Tienda Arena (online)</h3>
+        <span class="sk-wallet">${arenaImg()} ${fmt(S.arena || 0)} tickets de Arena</span>
+      </div>
+      <p class="sk-hint">Se ganan al jugar <b>Multijugador online</b> (más si ganas). Cámbialos por monedas o tickets Tabula Rasa.</p>
+      <div class="sk-arena-grid">${offers}</div>
+    </div>`;
+  }
+
+  /** Clave de semana local ISO-like: año + número de semana (cambia cada lunes). */
+  function weekKey(d) {
+    d = d ? new Date(d) : new Date();
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const day = t.getUTCDay() || 7; // lunes=1 ... domingo=7
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const y = t.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(y, 0, 1));
+    const week = Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+    return y + '-W' + String(week).padStart(2, '0');
+  }
+
+  function msToNextWeek() {
+    const now = new Date();
+    const day = now.getDay(); // 0 dom ... 6 sab
+    const daysUntilMon = day === 0 ? 1 : (8 - day);
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilMon, 0, 0, 0, 0);
+    return Math.max(0, next - now);
+  }
+
+  function dailyClaimedToday() {
+    S = load();
+    return (S.dailyClaim || 0) === dayNum();
+  }
+
+  function claimDailyBox() {
+    S = load();
+    if ((S.dailyClaim || 0) === dayNum()) {
+      return { ok: false, msg: 'Ya reclamaste el cofre diario hoy. Vuelve mañana.' };
+    }
+    if (!(window.INVENTARIO && typeof window.INVENTARIO.addChest === 'function')) {
+      return { ok: false, msg: 'El inventario no está disponible para dar el cofre.' };
+    }
+    const n = window.INVENTARIO.addChest('daily_box', 1);
+    if (!n) return { ok: false, msg: 'No se pudo entregar el cofre diario.' };
+    S = load();
+    S.dailyClaim = dayNum();
+    save();
+    return { ok: true, msg: '🎁 ¡Cofre diario reclamado! Ábrelo en el Inventario.' };
+  }
+
+  function weeklyClaimedThisWeek() {
+    S = load();
+    return (S.weeklyClaim || '') === weekKey();
+  }
+
+  function claimWeeklyBox() {
+    S = load();
+    const wk = weekKey();
+    if ((S.weeklyClaim || '') === wk) {
+      return { ok: false, msg: 'Ya reclamaste el cofre semanal esta semana. Vuelve el lunes.' };
+    }
+    if (!(window.INVENTARIO && typeof window.INVENTARIO.addChest === 'function')) {
+      return { ok: false, msg: 'El inventario no está disponible para dar el cofre.' };
+    }
+    // Cofre semanal: reluciente (mejor que el diario)
+    const n = window.INVENTARIO.addChest('sheen_item_box', 1);
+    if (!n) return { ok: false, msg: 'No se pudo entregar el cofre semanal.' };
+    S = load();
+    S.weeklyClaim = wk;
+    save();
+    return { ok: true, msg: '✨ ¡Cofre semanal reclamado! Ábrelo en el Inventario.' };
+  }
+
+  function weeklyBoxHTML() {
+    const claimed = weeklyClaimedThisWeek();
+    const ms = msToNextWeek();
+    const tsec = Math.max(0, Math.floor(ms / 1000));
+    const days = Math.floor(tsec / 86400);
+    const h = Math.floor((tsec % 86400) / 3600);
+    const m = Math.floor((tsec % 3600) / 60);
+    const eta = days > 0 ? (days + 'd ' + String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0'))
+      : [h, Math.floor((tsec % 3600) / 60), tsec % 60].map(n => String(n).padStart(2, '0')).join(':');
+    const img = 'items/boxes/sheen_item_box.png';
+    return `<div class="sk-weekly-box">
+      <div class="sk-daily-main">
+        <img src="${esc(img)}" alt="" class="sk-daily-img" onerror="this.style.display='none'">
+        <div>
+          <h3>✨ Cofre semanal especial</h3>
+          <p class="sk-hint">Gratis · 1 vez por semana (lunes) · tickets, Arena y chance de marco. Se guarda en el Inventario.</p>
+          <small>${claimed ? 'Próximo cofre en <b id="sk-weekly-eta">' + eta + '</b>' : 'Disponible ahora · semana ' + weekKey()}</small>
+        </div>
+      </div>
+      <button class="sk-btn sk-weekly-btn" data-act="claimWeekly" ${claimed ? 'disabled' : ''}>${claimed ? '✓ Reclamado' : 'Reclamar gratis'}</button>
+    </div>`;
+  }
+
+  function dailyBoxHTML() {
+    const claimed = dailyClaimedToday();
+    const ms = msToNextDay();
+    const t = Math.max(0, Math.floor(ms / 1000));
+    const eta = [Math.floor(t / 3600), Math.floor(t % 3600 / 60), t % 60].map(n => String(n).padStart(2, '0')).join(':');
+    const img = 'items/boxes/daily_box.png';
+    return `<div class="sk-daily-box">
+      <div class="sk-daily-main">
+        <img src="${esc(img)}" alt="" class="sk-daily-img" onerror="this.style.display='none'">
+        <div>
+          <h3>🎁 Cofre diario</h3>
+          <p class="sk-hint">Gratis · 1 vez al día · monedas, tickets o gloria. Se guarda en el Inventario.</p>
+          <small>${claimed ? 'Próximo cofre en <b id="sk-daily-eta">' + eta + '</b>' : 'Disponible ahora'}</small>
+        </div>
+      </div>
+      <button class="sk-btn sk-daily-btn" data-act="claimDaily" ${claimed ? 'disabled' : ''}>${claimed ? '✓ Reclamado' : 'Reclamar gratis'}</button>
+    </div>`;
   }
 
   function buy(skinId) {
@@ -1434,12 +1600,37 @@
     const pool = validSkins().filter(k => !S.owned[k.id] && isAvailable(k) && (!allow || !allow.length || allow.includes(k.rarity)));
     if (!pool.length) return null;
     const pick = weightedPick(pool);
+    return grantSkinId(pick.id);
+  }
+
+  function grantSkinId(id) {
+    S = load();
+    const pick = skinById(id);
+    if (!pick || !baseOf(pick)) return null;
+    if (S.owned[pick.id]) return null;
     S.owned[pick.id] = 1;
     if (!S.selected[pick.charId]) S.selected[pick.charId] = pick.id;
     save(); applyAll(); refreshChip();
     const r = rarityOf(pick);
     return { id: pick.id, name: pick.name, img: pick.img, charId: pick.charId, rarity: pick.rarity,
              rarityLabel: r.label, rarityColor: r.color, rarityIcon: r.icon };
+  }
+
+  /** Hasta n skins aún no poseídas (sin otorgarlas). Para cofres de elección. */
+  function peekSkins(n, allow) {
+    S = load();
+    n = Math.max(1, Math.min(6, Math.floor(Number(n)) || 3));
+    let pool = validSkins().filter(k => !S.owned[k.id] && isAvailable(k) && (!allow || !allow.length || allow.includes(k.rarity)));
+    // mezcla
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, n).map(pick => {
+      const r = rarityOf(pick);
+      return { id: pick.id, name: pick.name, img: pick.img, charId: pick.charId, rarity: pick.rarity,
+               rarityLabel: r.label, rarityColor: r.color, rarityIcon: r.icon };
+    });
   }
 
   /* HTML del bonus para la ventana de apertura del cofre */
@@ -1473,6 +1664,24 @@
 
     #sk-chip{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#fde047;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.45)}
 
+    .sk-weekly-box{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0 16px;padding:14px 16px;border-radius:18px;
+      border:1px solid rgba(167,139,250,.45);background:radial-gradient(circle at 15% 0%,rgba(167,139,250,.18),transparent 55%),rgba(15,23,42,.75)}
+    .sk-weekly-btn:not(:disabled){background:linear-gradient(180deg,#c4b5fd,#7c3aed)!important;color:#1e1035!important;border:0!important;font-weight:800}
+    .sk-daily-box{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:12px 0 16px;padding:14px 16px;border-radius:18px;
+      border:1px solid rgba(74,222,128,.4);background:radial-gradient(circle at 15% 0%,rgba(74,222,128,.16),transparent 55%),rgba(15,23,42,.75)}
+    .sk-daily-main{display:flex;align-items:center;gap:14px;min-width:0}
+    .sk-daily-main h3{margin:0 0 4px;font-size:16px}
+    .sk-daily-img{width:64px;height:64px;object-fit:contain;border-radius:12px;flex:0 0 auto}
+    .sk-daily-btn:not(:disabled){background:linear-gradient(180deg,#4ade80,#16a34a)!important;color:#04210f!important;border:0!important;font-weight:800}
+    .sk-arena-box{margin:12px 0 18px;padding:16px 18px;border-radius:18px;border:1px solid rgba(239,68,68,.35);
+      background:radial-gradient(circle at 20% 0%,rgba(239,68,68,.14),transparent 50%),rgba(15,23,42,.75)}
+    .sk-arena-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+    .sk-arena-head h3{margin:0;font-size:16px}
+    .sk-arena-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+    .sk-arena-offer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:14px;
+      background:rgba(0,0,0,.25);border:1px solid rgba(148,163,184,.18)}
+    .sk-arena-offer-top{display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap}
+    .sk-arena-i{width:22px;height:22px;object-fit:contain;vertical-align:-5px}
     #sk-screen{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:24px 16px 40px;overflow:auto;z-index:128;color:#fff;
       background:radial-gradient(circle at 15% 0%,rgba(234,179,8,.16),transparent 34%),radial-gradient(circle at 85% 8%,rgba(139,92,246,.14),transparent 36%),linear-gradient(180deg,#0d0a10,#14101a 55%,#05060a)}
     .sk-wrap{width:min(1040px,100%);display:flex;flex-direction:column;gap:16px}
@@ -1754,7 +1963,7 @@
     wrap.innerHTML = `
       <div class="sk-top">
         <h2 class="sk-title">🛒 Tienda de skins</h2>
-        <div class="sk-bar"><span class="sk-wallet">${coinImg()} ${fmt(S.coins)} monedas</span>
+        <div class="sk-bar"><span class="sk-wallet">${coinImg()} ${fmt(S.coins)} monedas · ${arenaImg()} ${fmt(S.arena || 0)} Arena</span>
           <button class="class-btn" data-act="back">⬅ Volver al inventario</button></div>
       </div>
       <div class="sk-bar">
@@ -1762,6 +1971,9 @@
         <small class="sk-hint">Tienes ${have}/${validSkins().length} skins · Las monedas y skins también salen de los cofres 📦 · Elige apariencia en el 📖 Glosario</small>
       </div>
       <div class="sk-msg" id="sk-msg">${esc(ui.msg)}</div>
+      ${dailyBoxHTML()}
+      ${weeklyBoxHTML()}
+      ${arenaShopHTML()}
       ${chestsHTML()}
       <div class="sk-grid" id="sk-grid"></div>`;
     renderGrid();
@@ -1773,6 +1985,9 @@
     const act = b.dataset.act;
     if (act === 'back') closeShop();
     else if (act === 'buy') { ui.msg = buy(b.dataset.s).msg; renderShop(); }
+    else if (act === 'buyArena') { ui.msg = buyArenaOffer(b.dataset.offer).msg; renderShop(); }
+    else if (act === 'claimDaily') { ui.msg = claimDailyBox().msg; renderShop(); }
+    else if (act === 'claimWeekly') { ui.msg = claimWeeklyBox().msg; renderShop(); }
     else if (act === 'buyChest') { const r = buyChest(); ui.msg = r.msg; renderShop(); if (r.ok) bounceChest(); }
     else if (act === 'buySkinChest') { const r = buySkinChest(b.dataset.chest); ui.msg = r.msg; renderShop(); if (r.skins) showSkinReveal(r.skins, r.chest); }
     else if (act === 'inv') { closeShop(); if (!invVisible() && window.INVENTARIO) window.INVENTARIO.open(); }
@@ -1793,12 +2008,14 @@
   }
   function tickTimer() {
     const el = byId('sk-timer');
-    if (!el) return;
     const ms = msToNextDay();
     if (ui.day && ui.day !== dayNum()) { ui.day = dayNum(); renderShop(); return; }   // pasó la medianoche con la tienda abierta
     ui.day = dayNum();
-    const t = Math.max(0, Math.floor(ms / 1000));
-    el.textContent = [Math.floor(t / 3600), Math.floor(t % 3600 / 60), t % 60].map(n => String(n).padStart(2, '0')).join(':');
+    const tsec = Math.max(0, Math.floor(ms / 1000));
+    const label = [Math.floor(tsec / 3600), Math.floor(tsec % 3600 / 60), tsec % 60].map(n => String(n).padStart(2, '0')).join(':');
+    if (el) el.textContent = label;
+    const eta = byId('sk-daily-eta');
+    if (eta) eta.textContent = label;
   }
   function closeShop() {
     clearInterval(ui.timer); ui.timer = null; ui.day = 0;
@@ -1938,7 +2155,7 @@
 
   window.SKINS = {
     selectedSkinId, skinImg,
-    rollChest, describeBonus, addCoins, coinImg, rates, buy, equip, open: openShop, grantSkin,
+    rollChest, describeBonus, addCoins, addArena, arena, arenaImg, coinImg, rates, buy, equip, open: openShop, grantSkin, grantSkinId, peekSkins,
     coins: () => load().coins, catalog: SKIN_CATALOG, reload: () => { S = load(); applyAll(); }
   };
 

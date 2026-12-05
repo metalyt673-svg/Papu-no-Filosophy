@@ -169,6 +169,7 @@
     if (!p1Lost) { t.w++; t.streak++; t.best = Math.max(t.best, t.streak); }
     else { t.l++; t.streak = 0; }
     saveProfile();
+    try { if (window.MEDALLAS && typeof window.MEDALLAS.checkAll === 'function') window.MEDALLAS.checkAll(); } catch (e) { /* ok */ }
   }
 
   /* Multijugador online: lo llama multijugador.js al terminar una partida. */
@@ -179,6 +180,12 @@
     if (won) { t.w++; t.streak++; t.best = Math.max(t.best, t.streak); }
     else { t.l++; t.streak = 0; }
     saveProfile();
+    try {
+      if (window.MEDALLAS) {
+        if (won && typeof window.MEDALLAS.onOnlineWin === 'function') window.MEDALLAS.onOnlineWin();
+        else if (typeof window.MEDALLAS.checkAll === 'function') window.MEDALLAS.checkAll();
+      }
+    } catch (e) { /* ok */ }
   }
 
   /* Envuelve checkKO: cuando un combate LIBRE termina (y no es de Historia,
@@ -208,7 +215,9 @@
     const total = typeof STORY_CHAPTERS !== 'undefined' ? STORY_CHAPTERS.length : 0;
     let cur = 0;
     try { cur = typeof loadStoryProgress === 'function' ? loadStoryProgress() : 0; } catch (e) { /* ignorar */ }
-    if (cur > P.storyBest) { P.storyBest = cur; saveProfile(); }   // si reinicias la historia no se pierde tu mejor avance
+    if (cur > P.storyBest) { P.storyBest = cur; saveProfile();
+      try { if (window.MEDALLAS && typeof window.MEDALLAS.checkAll === 'function') window.MEDALLAS.checkAll(); } catch (e) { /* ok */ }
+    }   // si reinicias la historia no se pierde tu mejor avance
     g.story = { total, reached: Math.min(P.storyBest, total) };
 
     // Desafío
@@ -1058,6 +1067,8 @@
 
     const num = v => Math.max(0, Math.min(1e6, Math.floor(Number(v)) || 0));
     const coins = num(def.coins), chests = num(def.chests), tickets = num(def.tickets);
+    const special = (def.special && typeof def.special === 'object') ? def.special : {};
+    const specialEntries = Object.keys(special).map(k => [k, num(special[k])]).filter(x => x[1] > 0);
     const M = window.MARCOS;
     const wantFrames = Array.isArray(def.frames) ? def.frames.filter((id, i, a) => a.indexOf(id) === i) : [];
     const frames = wantFrames.filter(id => {
@@ -1071,7 +1082,8 @@
     if (chests && !(window.INVENTARIO && typeof window.INVENTARIO.add === 'function')) return { ok: false, msg: 'El inventario no está disponible ahora mismo.' };
     if (tickets && !(window.Coleccion && typeof window.Coleccion.agregarTickets === 'function')) return { ok: false, msg: 'La colección no está disponible ahora mismo.' };
     if (wantFrames.length && !M) return { ok: false, msg: 'Los marcos no están disponibles ahora mismo.' };
-    if (!coins && !chests && !tickets && !frames.length) return { ok: false, msg: 'Este código no tiene recompensas válidas.' };
+    if (specialEntries.length && !(window.INVENTARIO && typeof window.INVENTARIO.addChest === 'function')) return { ok: false, msg: 'El inventario no puede entregar cofres especiales ahora mismo.' };
+    if (!coins && !chests && !tickets && !frames.length && !specialEntries.length) return { ok: false, msg: 'Este código no tiene recompensas válidas.' };
 
     // Se marca como usado ANTES de dar nada: si algo falla o se recarga la página, no se puede repetir
     const R = loadRedeemed();
@@ -1079,10 +1091,16 @@
     saveJSON(CODES_KEY, R);
     if (!loadRedeemed().used[code]) return { ok: false, msg: 'No se pudo guardar el canje (¿modo privado?). No se ha gastado el código.' };
 
-    const got = { coins: 0, chests: 0, tickets: 0, frames: [] };
+    const got = { coins: 0, chests: 0, tickets: 0, frames: [], special: [] };
     try { if (coins) got.coins = Number(window.SKINS.addCoins(coins)) || 0; } catch (e) { console.warn('[perfil.js] monedas del código:', e); }
     try { if (chests) { window.INVENTARIO.add(chests); got.chests = chests; } } catch (e) { console.warn('[perfil.js] cofres del código:', e); }
     try { if (tickets) got.tickets = window.Coleccion.agregarTickets(tickets, 'codigo'); } catch (e) { console.warn('[perfil.js] tickets del código:', e); }
+    specialEntries.forEach(([type, n]) => {
+      try {
+        const given = window.INVENTARIO.addChest(type, n);
+        if (given) got.special.push({ type, n: given });
+      } catch (e) { console.warn('[perfil.js] cofre especial del código:', e); }
+    });
     frames.forEach(id => {
       try {
         const r = M.give(id);      // si ya lo tiene, marcos.js lo cambia por monedas según su rareza
@@ -1108,6 +1126,9 @@
     if (got.coins) h += row(coinIc, `<b>+${got.coins}</b> <span>monedas</span>`);
     if (got.chests) h += row('📦', `<b>+${got.chests}</b> <span>${got.chests === 1 ? 'cofre' : 'cofres'}</span>`, 'Ábrelos en el Inventario');
     if (got.tickets) h += row(trIc(), `<b>+${got.tickets}</b> <span>${got.tickets === 1 ? 'ticket' : 'tickets'} Tabula Rasa</span>`, 'Úsalos en 🎴 Invocar personajes');
+    (got.special || []).forEach(s => {
+      h += row('🎁', `<b>+${s.n}</b> <span>cofre ${esc(s.type)}</span>`, 'Inventario → Ítems');
+    });
     got.frames.forEach(f => {
       h += row('🎖️', `<span>Marco</span> <b>${esc(f.name)}</b>`, f.isNew ? 'Nuevo · equípalo con el botón «🎖️ Marco»' : 'Ya lo tenías');
       if (!f.isNew && f.coins) h += row(coinIc, `<b>+${f.coins}</b> <span>monedas</span>`, 'Por el marco repetido');
