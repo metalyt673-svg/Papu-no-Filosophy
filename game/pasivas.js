@@ -34,7 +34,7 @@
                                                 +taken % (el crítico base del juego es 8 %, x1.5 de daño).
                                                 Ej.: passive: { type:'unpredictable', name:'…', desc:'…',
                                                                 dealt: 30, taken: 20 }
-     teamBarrier       percent, duration        (la gestiona barrera.js) Al empezar un turno de su equipo con ella de
+     teamBarrier       percent, duration        (la gestiona el sistema de Barrera en game.js) Al empezar un turno de su equipo con ella de
                                                 titular, todos los aliados ganan una [Barrera] de ese % de sus PS máx.
      endTurnRecover    heal, shield, max        Al TERMINAR su turno estando activo: recupera `heal` de vida
                                                 (cantidad fija) y gana `shield` de escudo (si pones `max`,
