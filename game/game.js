@@ -484,10 +484,20 @@ state.glossarySearch = '';
 state.glossaryFilter = null;
 
 function passiveBadgeHTML(ch){
-  const passive = getRevivePassive(ch);
-  if(!passive) return '';
-  const title = `${passive.name || 'Pasiva'}: revive con ${Math.round((passive.healPercent != null ? passive.healPercent : 0.5) * 100)}% de vida (empieza al ${Math.round((passive.chance != null ? passive.chance : 0.5) * 100)}%)`;
-  return `<div class="passive-badge" title="${title.replace(/"/g,'&quot;')}">✨</div>`;
+  const revive = getRevivePassive(ch);
+  if(revive){
+    const title = `${revive.name || 'Pasiva'}: revive con ${Math.round((revive.healPercent != null ? revive.healPercent : 0.5) * 100)}% de vida (empieza al ${Math.round((revive.chance != null ? revive.chance : 0.5) * 100)}%)`;
+    return `<div class="passive-badge" title="${title.replace(/"/g,'&quot;')}">✨</div>`;
+  }
+  if(ch && ch.passive && ch.passive.type === 'abyssalMark'){
+    const title = `${ch.passive.name || 'Marca Abisal'}: ${ch.passive.desc || 'Marca a los enemigos y detona con daño extra.'}`;
+    return `<div class="passive-badge" title="${title.replace(/"/g,'&quot;')}">💜</div>`;
+  }
+  if(ch && ch.passive && ch.passive.type === 'dualFanMarks'){
+    const title = `${ch.passive.name || 'Abanicos Gemelos'}: ${ch.passive.desc || 'Marcas Carmesí y de Muerte.'}`;
+    return `<div class="passive-badge" title="${title.replace(/"/g,'&quot;')}">💮</div>`;
+  }
+  return '';
 }
 
 function getGlossaryCandidates(){
@@ -607,7 +617,10 @@ function openCharacterDetail(id){
   }).join('');
 
   const revivePassive = getRevivePassive(ch);
-  const passiveHtml = revivePassive ? `
+  const abyssPassive = (ch.passive && ch.passive.type === 'abyssalMark') ? ch.passive : null;
+  let passiveHtml = '';
+  if(revivePassive){
+    passiveHtml = `
     <div class="glossary-passive">
       <h4>Pasiva</h4>
       <div class="glossary-passive-card">
@@ -621,7 +634,49 @@ function openCharacterDetail(id){
           · Vuelve con ${Math.round((revivePassive.healPercent != null ? revivePassive.healPercent : 0.5) * 100)}% de su vida máxima.
         </div>
       </div>
-    </div>` : '';
+    </div>`;
+  }else if(abyssPassive){
+    const bonus = Math.max(0, Number(abyssPassive.markBonus) || 0);
+    passiveHtml = `
+    <div class="glossary-passive">
+      <h4>Pasiva</h4>
+      <div class="glossary-passive-card">
+        <div class="glossary-passive-top">
+          <span class="passive-name">💜 ${abyssPassive.name || 'Marca Abisal'}</span>
+        </div>
+        <div class="glossary-passive-desc">${abyssPassive.desc || ''}</div>
+        <div class="glossary-passive-meta">
+          Cómo funciona:
+          1) Algunas habilidades <b>aplican Marca Abisal</b> al enemigo (se ve como 💜 marca).
+          2) Si atacas a un enemigo marcado, infliges <b>+${bonus} de daño extra</b> automáticamente.
+          3) Habilidades como «Devoradora de Almas» suman aún más daño si hay marca <b>sin consumirla</b>.
+          4) El ulti «Oscuridad Primigenia» hace un gran bonus y <b>consume</b> la marca.
+          5) La marca dura varios turnos y caduca sola si no se consume.
+          · Válido en 3v3 y 4v4.
+        </div>
+      </div>
+    </div>`;
+  }else if(ch.passive && ch.passive.type === 'dualFanMarks'){
+    const p = ch.passive;
+    passiveHtml = `
+    <div class="glossary-passive">
+      <h4>Pasiva</h4>
+      <div class="glossary-passive-card">
+        <div class="glossary-passive-top">
+          <span class="passive-name">💮 ${p.name || 'Abanicos Gemelos'}</span>
+        </div>
+        <div class="glossary-passive-desc">${p.desc || ''}</div>
+        <div class="glossary-passive-meta">
+          Cómo funciona:
+          1) <b>Kaerazu</b> aplica Marca Carmesí (🔴). <b>Meisen-e</b> aplica Marca de Muerte (⚫).
+          2) Al atacar con una marca: +${Math.max(0, Number(p.singleBonus)||0)} daño. Con <b>ambas</b>: +${Math.max(0, Number(p.bothBonus)||0)}.
+          3) <b>Infernal Torrent</b> aturde si hay Carmesí. <b>Momijigari</b> hace daño extra con ambas y las consume.
+          4) <b>Twin Fans: Ukifune</b> te da velocidad e <b>invulnerabilidad</b> breve (1 turno) para entrar y salir del combo.
+          · Válido en 3v3 y 4v4.
+        </div>
+      </div>
+    </div>`;
+  }
 
   body.innerHTML = `
     <div class="glossary-detail-header">
@@ -1385,9 +1440,17 @@ function updateArena(){
             s.status === 'burn' ? '🔥' :
             s.status === 'poison' ? '☠️' :
             s.status === 'bleed' ? '🩸' :
-            s.status === 'electrified' ? '⚡' : '☠️';
-
-          return `${icon} ${s.status}(${s.remaining})`;
+            s.status === 'electrified' ? '⚡' :
+            (s.type === 'abyssalMark' || s.status === 'abyssalMark') ? '💜' :
+            (s.type === 'namedMark' && s.mark === 'crimson') ? '🔴' :
+            (s.type === 'namedMark' && s.mark === 'death') ? '⚫' :
+            (s.type === 'namedMark') ? '💮' : '☠️';
+          const lab = (s.type === 'abyssalMark' || s.status === 'abyssalMark') ? 'marca'
+            : (s.type === 'namedMark' && s.mark === 'crimson') ? 'carmesí'
+            : (s.type === 'namedMark' && s.mark === 'death') ? 'muerte'
+            : (s.type === 'namedMark') ? (s.mark || 'marca')
+            : s.status;
+          return `${icon} ${lab}(${s.remaining})`;
         }).join(' ')}`
       : '';
 
@@ -1684,10 +1747,10 @@ function getNormalMoveTargets(playerKey, actor, move){
   if(hasControlEffect(actor, 'rage')){
     const src = getRageSource(actor);
     if(src && getKeyOfTarget(src) === enemyKey){
-      log(`🤬 ${actor.name} está rabioso y ${move.name} va directo contra ${src.name}.`);
+      log(`🤬 ${actor.name} está bajo Burla/Rabia y ${move.name} va directo contra ${src.name}.`);
       return [src];
     }
-    log(`🤬 ${actor.name} está rabioso, pero quien lo enfureció ya no está en combate.`);
+    log(`🤬 ${actor.name} está bajo Burla/Rabia, pero quien lo provocó ya no está en combate.`);
   }
 
   if(move.aoe){
@@ -1832,6 +1895,34 @@ async function resolveMove(playerKey, moveId){
           e.type === 'damageOverTime'
         ){
           applyStatusEffect(actor, target, e);
+        }else if(e.type === 'abyssalMark'){
+          applyAbyssalMark(actor, target, e.duration || 2);
+        }else if(e.type === 'mark'){
+          const mname = e.mark || e.markName || 'crimson';
+          // Compat: mark:'true' antiguo de Selena → abisal
+          if(mname === true || mname === 'true' || mname === 'abyssal'){
+            applyAbyssalMark(actor, target, e.duration || 2);
+          }else{
+            applyNamedMark(actor, target, mname, e.duration || 2);
+          }
+        }else if(e.mark && e.mark !== true){
+          applyNamedMark(actor, target, e.mark, e.markDuration || e.duration || 2);
+        }else if(e.mark){
+          applyAbyssalMark(actor, target, e.markDuration || e.duration || 2);
+        }else if(e.type === 'conditionalControl'){
+          const cond = e.condition;
+          let ok = false;
+          if(cond === 'crimson' && hasNamedMark(target, 'crimson')) ok = true;
+          if(cond === 'death' && hasNamedMark(target, 'death')) ok = true;
+          if(cond === 'crimson_and_death' && hasNamedMark(target, 'crimson') && hasNamedMark(target, 'death')) ok = true;
+          if(cond === 'marked' && hasAbyssalMark(target)) ok = true;
+          if(ok){
+            applyStatusEffect(actor, target, {
+              type: e.control || 'stun',
+              duration: e.duration || 1,
+              prob: e.prob == null ? 1 : e.prob
+            });
+          }
         }
       });
     });
@@ -2357,6 +2448,97 @@ function applyReflectedDamage(source, target, amount){
   }
 }
 
+
+/* ---------- 💜 Marca Abisal (Selena / MLBB-like) ---------- */
+function hasAbyssalMark(target){
+  return !!(target && Array.isArray(target.statusEffects)
+    && target.statusEffects.some(s => s && (s.type === 'abyssalMark' || s.status === 'abyssalMark')));
+}
+
+function applyAbyssalMark(actor, target, duration){
+  if(!target || target.hp <= 0) return false;
+  duration = Math.max(1, Math.floor(Number(duration) || 2));
+  if(!Array.isArray(target.statusEffects)) target.statusEffects = [];
+  const existing = target.statusEffects.find(s => s && (s.type === 'abyssalMark' || s.status === 'abyssalMark'));
+  if(existing){
+    existing.remaining = Math.max(existing.remaining, duration);
+    existing.type = 'abyssalMark';
+    existing.status = 'abyssalMark';
+    log(`💜 Marca Abisal reforzada en ${target.name} (${existing.remaining} turno(s)).`);
+  }else{
+    target.statusEffects.push({ type: 'abyssalMark', status: 'abyssalMark', remaining: duration });
+    log(`💜 ${actor ? actor.name : 'Efecto'} aplica Marca Abisal a ${target.name} durante ${duration} turno(s).`);
+  }
+  return true;
+}
+
+function consumeAbyssalMark(target){
+  if(!target || !Array.isArray(target.statusEffects)) return false;
+  const before = target.statusEffects.length;
+  target.statusEffects = target.statusEffects.filter(s => !(s && (s.type === 'abyssalMark' || s.status === 'abyssalMark')));
+  return target.statusEffects.length < before;
+}
+
+
+/* ---------- Marcas nombradas (Hirara: carmesí / muerte) ---------- */
+function hasNamedMark(target, markName){
+  if(!target || !Array.isArray(target.statusEffects) || !markName) return false;
+  const key = String(markName);
+  return target.statusEffects.some(s => s && s.type === 'namedMark' && s.mark === key);
+}
+
+function applyNamedMark(actor, target, markName, duration){
+  if(!target || target.hp <= 0 || !markName) return false;
+  duration = Math.max(1, Math.floor(Number(duration) || 2));
+  const key = String(markName);
+  if(!Array.isArray(target.statusEffects)) target.statusEffects = [];
+  const existing = target.statusEffects.find(s => s && s.type === 'namedMark' && s.mark === key);
+  const label = key === 'crimson' ? 'Carmesí' : key === 'death' ? 'de Muerte' : key;
+  if(existing){
+    existing.remaining = Math.max(existing.remaining, duration);
+    log(`💮 Marca ${label} reforzada en ${target.name} (${existing.remaining} turno(s)).`);
+  }else{
+    target.statusEffects.push({ type: 'namedMark', mark: key, status: key, remaining: duration });
+    log(`💮 ${actor ? actor.name : 'Efecto'} aplica Marca ${label} a ${target.name} durante ${duration} turno(s).`);
+  }
+  return true;
+}
+
+function consumeNamedMark(target, markName){
+  if(!target || !Array.isArray(target.statusEffects) || !markName) return false;
+  const key = String(markName);
+  const before = target.statusEffects.length;
+  target.statusEffects = target.statusEffects.filter(s => !(s && s.type === 'namedMark' && s.mark === key));
+  return target.statusEffects.length < before;
+}
+
+function processNamedMarks(target){
+  if(!target || !Array.isArray(target.statusEffects)) return;
+  target.statusEffects = target.statusEffects.filter(s => {
+    if(!s || s.type !== 'namedMark') return true;
+    s.remaining -= 1;
+    if(s.remaining <= 0){
+      const label = s.mark === 'crimson' ? 'Carmesí' : s.mark === 'death' ? 'de Muerte' : s.mark;
+      log(`💮 Marca ${label} terminó en ${target.name}.`);
+      return false;
+    }
+    return true;
+  });
+}
+
+function processAbyssalMarks(target){
+  if(!target || !Array.isArray(target.statusEffects)) return;
+  target.statusEffects = target.statusEffects.filter(s => {
+    if(!s || (s.type !== 'abyssalMark' && s.status !== 'abyssalMark')) return true;
+    s.remaining -= 1;
+    if(s.remaining <= 0){
+      log(`💜 Marca Abisal terminó en ${target.name}.`);
+      return false;
+    }
+    return true;
+  });
+}
+
 function applyDebuff(actor, target, effect){
   if(!actor || !target || target.hp <= 0 || !effect) return;
 
@@ -2392,6 +2574,8 @@ function applyDebuff(actor, target, effect){
     });
     log(`${actor.name} redujo ${stat.toUpperCase()} de ${target.name} en ${value} durante ${duration} turno(s).`);
   }
+
+  if(effect.mark) applyAbyssalMark(actor, target, effect.markDuration || effect.duration || 2);
 }
 
 function getStatusLabel(status){
@@ -2406,7 +2590,8 @@ function getStatusLabel(status){
     slow: '🐌 ralentizado',
     confuse: '🌀 confundido',
     rage: '🤬 rabioso',
-    stun: '😵 aturdido'
+    stun: '😵 aturdido',
+    abyssalMark: '💜 marca abisal'
   };
   return labels[status] || `☠️ ${status}`;
 }
@@ -2497,13 +2682,18 @@ function upsertControlEffect(actor, target, effect){
 
   if(type === 'rage'){
     // Guarda quién lo aplicó (el personaje real, esté o no activo): será el único objetivo de sus ataques.
+    // duration3v3: solo en modos que no son 4v4 (3v3 normal / competitivo / online 3v3).
+    let rageDur = duration;
+    if(effect.duration3v3 != null && !(typeof state !== 'undefined' && state.mode4v4)){
+      rageDur = Math.max(1, Math.floor(Number(effect.duration3v3) || duration));
+    }
     if(existing){
       existing.source = actor;
-      existing.remaining = Math.max(existing.remaining, duration);
-      log(`🤬 ${actor.name} refrescó la Rabia de ${target.name}: solo atacará a ${actor.name} durante ${existing.remaining} turno(s).`);
+      existing.remaining = Math.max(existing.remaining, rageDur);
+      log(`🤬 ${actor.name} refresca la Burla sobre ${target.name}: solo podrá atacar a ${actor.name} durante ${existing.remaining} turno(s).`);
     }else{
-      target.controlEffects.push({ type: 'rage', source: actor, remaining: duration });
-      log(`🤬 ${actor.name} enfureció a ${target.name}: solo atacará a ${actor.name} durante ${duration} turno(s).`);
+      target.controlEffects.push({ type: 'rage', source: actor, remaining: rageDur });
+      log(`🤬 ${actor.name} aplica Burla a ${target.name}: solo podrá atacar a ${actor.name} durante ${rageDur} turno(s).`);
     }
     return true;
   }
@@ -2661,6 +2851,10 @@ function applyStatusDamage(target, amount, status){
   }
 
   if(hpBefore > 0 && target.hp <= 0) tryPassiveRevive(target);
+  if(effect && effect.mark && target && target.hp > 0){
+    applyAbyssalMark(actor, target, effect.markDuration || effect.duration || 2);
+  }
+
 }
 
 /* ---------- ⚡ Electrizado (daño continuo en área) ----------
@@ -2764,6 +2958,7 @@ function processEndOfTurnEffects(target){
   processControlEffects(target);
   processTempEffects(target);
   processSpecialEffects(target);
+  processAbyssalMarks(target);
 }
 
 // ¿La habilidad ignora escudos? (effect/effects con type 'ignoreShield')
@@ -2811,6 +3006,67 @@ function applyDamage(actor, target, move){
 
   const variance = 0.85 + gameRandom()*0.3;
   damage = Math.max(0, Math.round(damage * variance));
+
+  // 💜 Marca Abisal: daño extra y posible consumo
+  if(target.hp > 0 && !move._isCounter){
+    let markBonus = 0;
+    let shouldConsume = false;
+    getMoveEffects(move).forEach(e => {
+      if(!e) return;
+      if(e.type === 'conditionalDamage'){
+        const cond = e.condition;
+        let ok = false;
+        if(cond === 'marked' && hasAbyssalMark(target)) ok = true;
+        if(cond === 'crimson' && hasNamedMark(target, 'crimson')) ok = true;
+        if(cond === 'death' && hasNamedMark(target, 'death')) ok = true;
+        if(cond === 'crimson_and_death' && hasNamedMark(target, 'crimson') && hasNamedMark(target, 'death')) ok = true;
+        if(ok){
+          markBonus += Math.max(0, Number(e.value) || 0);
+          if(e.consumeMark) shouldConsume = true;
+          if(e.consume === 'both' || cond === 'crimson_and_death' && e.consumeMark){
+            // se consumen abajo
+          }
+        }
+      }
+      if(e.type === 'abyssalMark'){
+        applyAbyssalMark(actor, target, e.duration || 2);
+      }
+      if(e.type === 'mark'){
+        const mname = e.mark || e.markName;
+        if(mname && mname !== true && mname !== 'true' && mname !== 'abyssal'){
+          applyNamedMark(actor, target, mname, e.duration || 2);
+        }else if(mname){
+          applyAbyssalMark(actor, target, e.duration || 2);
+        }
+      }
+    });
+    if(actor && actor.passive && actor.passive.type === 'abyssalMark' && hasAbyssalMark(target)){
+      markBonus += Math.max(0, Number(actor.passive.markBonus) || 0);
+      if(actor.passive.consumeOnHit) shouldConsume = true;
+    }
+    // Pasiva dual de Hirara: bonus si hay ambas marcas
+    if(actor && actor.passive && actor.passive.type === 'dualFanMarks'){
+      const both = hasNamedMark(target, 'crimson') && hasNamedMark(target, 'death');
+      if(both){
+        markBonus += Math.max(0, Number(actor.passive.bothBonus) || 0);
+      }else if(hasNamedMark(target, 'crimson') || hasNamedMark(target, 'death')){
+        markBonus += Math.max(0, Number(actor.passive.singleBonus) || 0);
+      }
+    }
+    if(markBonus > 0){
+      damage += markBonus;
+      log(`💮 Marcas: +${markBonus} de daño extra sobre ${target.name}.`);
+    }
+    if(shouldConsume){
+      if(consumeAbyssalMark(target)) log(`💜 La Marca Abisal se consume en ${target.name}.`);
+      // Momijigari / conditional crimson_and_death
+      const consBoth = getMoveEffects(move).some(e => e && e.type === 'conditionalDamage' && (e.condition === 'crimson_and_death' || e.consume === 'both') && e.consumeMark);
+      if(consBoth){
+        if(consumeNamedMark(target, 'crimson')) log(`💮 Marca Carmesí consumida en ${target.name}.`);
+        if(consumeNamedMark(target, 'death')) log(`💮 Marca de Muerte consumida en ${target.name}.`);
+      }
+    }
+  }
 
   // 🌀 CONFUNDIDO: con cierta probabilidad, parte del daño (tras escudo y varianza)
   // no se inflige: se convierte en curación para el objetivo.
@@ -2966,7 +3222,7 @@ function endTurn(finishedActor = null){
   updateArena();
 
   if(state.mode==='pve' && state.turnOwner==='p2'){
-    setTimeout(()=> aiTakeTurn(), 900);
+    setTimeout(()=> { try { aiTakeTurn(); } catch(e){ console.warn('[IA]', e); } }, 900);
   }
 }
 
@@ -3096,12 +3352,17 @@ function closeModal(){
 function animateAttack(player){ 
   return new Promise(res=>{ 
     const img = $(`fighter-img-${player}`); 
+    if(!img){ setTimeout(res, 200); return; }
     const dir = player==='p1'?1:-1; 
-    img.style.transform = `translateX(${30*dir}px)`; 
-    setTimeout(()=>{ 
-      img.style.transform = `translateX(0px)`; 
-      setTimeout(res,300); 
-    },350); 
+    try {
+      img.style.transform = `translateX(${30*dir}px)`; 
+      setTimeout(()=>{ 
+        try { img.style.transform = `translateX(0px)`; } catch(e) {}
+        setTimeout(res,300); 
+      },350); 
+    } catch(e) {
+      setTimeout(res, 200);
+    }
   }); 
 }
 
@@ -3527,6 +3788,7 @@ async function aiExecuteAction(action){
       }
 
       effects.forEach(e => {
+        if(!e) return;
         if(
           e.type === 'lifesteal' ||
           e.type === 'critChance' ||
@@ -3551,6 +3813,32 @@ async function aiExecuteAction(action){
           e.type === 'damageOverTime'
         ){
           applyStatusEffect(actor, target, e);
+        }else if(e.type === 'abyssalMark'){
+          applyAbyssalMark(actor, target, e.duration || 2);
+        }else if(e.type === 'mark'){
+          const mname = e.mark || e.markName;
+          if(mname && mname !== true && mname !== 'true' && mname !== 'abyssal'){
+            applyNamedMark(actor, target, mname, e.duration || 2);
+          }else{
+            applyAbyssalMark(actor, target, e.duration || 2);
+          }
+        }else if(e.type === 'conditionalControl'){
+          const cond = e.condition;
+          let ok = false;
+          if(cond === 'crimson' && hasNamedMark(target, 'crimson')) ok = true;
+          if(cond === 'death' && hasNamedMark(target, 'death')) ok = true;
+          if(cond === 'crimson_and_death' && hasNamedMark(target, 'crimson') && hasNamedMark(target, 'death')) ok = true;
+          if(cond === 'marked' && hasAbyssalMark(target)) ok = true;
+          if(ok){
+            applyStatusEffect(actor, target, {
+              type: e.control || 'stun',
+              duration: e.duration || 1,
+              prob: e.prob == null ? 1 : e.prob
+            });
+          }
+        }else if(e.mark){
+          if(e.mark === true || e.mark === 'true') applyAbyssalMark(actor, target, e.markDuration || e.duration || 2);
+          else applyNamedMark(actor, target, e.mark, e.markDuration || e.duration || 2);
         }
       });
     });
@@ -3570,77 +3858,108 @@ async function aiExecuteAction(action){
 
 async function aiTakeTurn(){
   if(state.phase !== 'battle' || state.turnOwner !== 'p2') return;
+  // Evita solapar dos turnos de IA si endTurn programa otro setTimeout.
+  if(state._aiBusy) return;
+  state._aiBusy = true;
 
-  let actor = getActive('p2');
-  if(!actor){
-    endTurn();
-    return;
-  }
+  let endedBySwap = false;
+  try {
+    let actor = getActive('p2');
+    if(!actor){
+      endTurn();
+      return;
+    }
 
-  if(actor.hp <= 0){
-    const aliveIdx = state.teams.p2.findIndex(c=>c.hp>0);
+    if(actor.hp <= 0){
+      const aliveIdx = state.teams.p2.findIndex(c=>c.hp>0);
 
-    if(aliveIdx !== -1){
-      if(performSwap('p2', aliveIdx, false)) return;   // el reemplazo perdió el turno (stun/congelado)
+      if(aliveIdx !== -1){
+        if(performSwap('p2', aliveIdx, false)){
+          endedBySwap = true;
+          return;   // el reemplazo perdió el turno (stun/congelado)
+        }
+        actor = getActive('p2');
+      }
+
+      if(!actor || actor.hp <= 0){
+        endTurn(actor);
+        return;
+      }
+    }
+
+    if(actor.stunned > 0 || hasControlEffect(actor, 'freeze')){
+      log(actor.stunned > 0
+        ? `IA está aturdida y pierde su turno.`
+        : `IA está congelada y pierde su turno.`
+      );
+      endTurn(actor);
+      return;
+    }
+
+    const fear = getControlEffect(actor, 'fear');
+    if(fear){
+      const failChance = Math.max(0, Math.min(1, Number(fear.failChance) || 0.5));
+      if(Math.random() < failChance){
+        log(`😨 ${actor.name} (IA) está aterrorizada y pierde su turno.`);
+        endTurn(actor);
+        return;
+      }
+    }
+
+    let action = aiChooseAction();
+    await new Promise(r=>setTimeout(r, 650));
+    if(state.phase !== 'battle' || state.turnOwner !== 'p2') return;
+
+    if(action && action.type === 'swap'){
+      const swapLostTurn = performSwap('p2', action.idx, false);
+      state.aiLastSwapTurn = state.turnCount;
+      if(swapLostTurn){
+        endedBySwap = true;
+        return;
+      }
+
       actor = getActive('p2');
+
+      if(!actor || actor.hp <= 0){
+        endTurn(actor);
+        return;
+      }
+
+      log(`🧠 La IA cambió de personaje y ahora actúa con ${actor.name}.`);
+
+      action = aiChooseAction({ allowSwap:false });
+      await new Promise(r=>setTimeout(r, 350));
+      if(state.phase !== 'battle' || state.turnOwner !== 'p2') return;
     }
 
-    if(!actor || actor.hp <= 0){
-      endTurn(actor);
-      return;
-    }
-  }
+    if(action && action.type === 'use'){
+      try {
+        await aiExecuteAction(action);
+      } catch (err) {
+        console.warn('[IA] error al ejecutar acción', err);
+        log('⚠️ La IA tuvo un error al actuar y pasa el turno.');
+      }
 
-  if(actor.stunned > 0 || hasControlEffect(actor, 'freeze')){
-    log(actor.stunned > 0
-      ? `IA está aturdida y pierde su turno.`
-      : `IA está congelada y pierde su turno.`
-    );
-    endTurn(actor);
-    return;
-  }
-
-  const fear = getControlEffect(actor, 'fear');
-  if(fear){
-    const failChance = Math.max(0, Math.min(1, Number(fear.failChance) || 0.5));
-    if(Math.random() < failChance){
-      log(`😨 ${actor.name} (IA) está aterrorizada y pierde su turno.`);
-      endTurn(actor);
-      return;
-    }
-  }
-
-  let action = aiChooseAction();
-  await new Promise(r=>setTimeout(r, 650));
-
-  if(action.type === 'swap'){
-    const swapLostTurn = performSwap('p2', action.idx, false);
-    state.aiLastSwapTurn = state.turnCount;
-    if(swapLostTurn) return;   // el turno ya terminó (entró aturdido/congelado)
-
-    actor = getActive('p2');
-
-    if(!actor || actor.hp <= 0){
-      endTurn(actor);
+      if(state.phase === 'ended') return;
+      if(state.turnOwner === 'p2' && state.phase === 'battle'){
+        endTurn(getActive('p2') || actor);
+      }
       return;
     }
 
-    log(`🧠 La IA cambió de personaje y ahora actúa con ${actor.name}.`);
-
-    action = aiChooseAction({ allowSwap:false });
-    await new Promise(r=>setTimeout(r, 350));
+    // Sin acción usable (todos en CD, etc.): pasa turno.
+    if(state.turnOwner === 'p2' && state.phase === 'battle'){
+      endTurn(getActive('p2') || actor);
+    }
+  } catch (err) {
+    console.warn('[IA] error en aiTakeTurn', err);
+    log('⚠️ La IA se bloqueó y se fuerza el paso de turno.');
+    try {
+      if(state.phase === 'battle' && state.turnOwner === 'p2') endTurn(getActive('p2'));
+    } catch (e2) { console.warn(e2); }
+  } finally {
+    state._aiBusy = false;
   }
-
-  if(action.type === 'use'){
-    const didAct = await aiExecuteAction(action);
-
-    if(state.phase === 'ended') return;
-
-    endTurn(getActive('p2') || actor);
-    return;
-  }
-
-  endTurn(getActive('p2') || actor);
 }
 
 /* utility shuffle */

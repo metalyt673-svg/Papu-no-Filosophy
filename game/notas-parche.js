@@ -12,6 +12,73 @@
 const PATCH_NOTES = [
 
 {
+  version: 'v1.19',
+  date: '06/12/26',
+  summary: 'REVAMP de Retsu Unohana: sanadora ofensiva al estilo Bleach (Kaidō real para aliados + espadachina del Primer Kenpachi).',
+  changes: [
+    { type: 'ajuste', target: 'Retsu Unohana - Estadísticas', desc: 'VIDA de 120 a 136, ATQ de 24 a 29, DEF sin cambios (22), VEL de 17 a 19. Mantiene Sanador / Atacante.' },
+    { type: 'buff', target: 'Retsu Unohana - Corte de Minazuki', desc: 'Antes: «Corte Preciso» poder 24, CD 2 y chance de -4 ATQ. Ahora: poder 20, CD 0 y cura 10 HP a TODO el equipo.' },
+    { type: 'ajuste', target: 'Retsu Unohana - Kaidō', desc: 'Antes: «Kidō Curativo» solo se curaba a sí misma un 30% de vida máxima. Ahora: cura 34 HP a un aliado y limpia 1 debufo (CD 3).' },
+    { type: 'buff', target: 'Retsu Unohana - Presencia del Primer Kenpachi', desc: 'Antes: solo +9 ATQ durante 3 turnos (CD 4). Ahora: ataque de poder 26 con 20% de robo de vida y +8 ATQ durante 3 turnos (CD 3).' },
+    { type: 'buff', target: 'Retsu Unohana - ULTI: Bankai - Minazuki', desc: 'Antes: poder 30 y se curaba un 20% de vida máxima (CD 6). Ahora: poder 34, cura 14 HP a todo el equipo y recupera un 12% de su vida máxima (CD 5).' }
+  ]
+},
+
+{
+  version: 'v1.18',
+  date: '06/12/26',
+  summary: 'REVAMP de Nelliel: de atacante con autocura a atacante-sanadora real (básica sin CD que cura al equipo, cura de aliado, lifesteal y ulti con cura de grupo).',
+  changes: [
+    { type: 'ajuste', target: 'Nelliel - Estadísticas', desc: 'VIDA de 138 a 142, ATQ de 30 a 31, DEF de 24 a 22, VEL de 17 a 20. Mantiene Atacante / Sanador.' },
+    { type: 'buff', target: 'Nelliel - Lanza Relámpago', desc: 'Antes: poder 22, CD 2 y chance de -4 DEF. Ahora: poder 20, CD 0 y cura 10 HP a TODO el equipo.' },
+    { type: 'buff', target: 'Nelliel - Cero Doble', desc: 'Antes: poder 25 sin efectos. Ahora: poder 28 y roba un 22% del daño infligido como vida.' },
+    { type: 'ajuste', target: 'Nelliel - Instinto Protector', desc: 'Antes: solo se curaba a sí misma un 25% de vida máxima (CD 4). Ahora: cura 32 HP a un aliado y limpia 1 debufo (CD 3).' },
+    { type: 'buff', target: 'Nelliel - ULTI: Resurrección - Gamuza', desc: 'Antes: poder 30 y +10 ATQ 3 turnos (CD 6). Ahora: poder 32, +8 ATQ 3 turnos y cura 16 HP a todo el equipo (CD 5).' }
+  ]
+},
+
+{
+  version: 'v1.17',
+  date: '06/12/26',
+  summary: 'REVAMP de Atlantis (Kinnikuman): defensor/sanador con Burla, cura y reflejo de daño. Habilidades renombradas a las técnicas del anime.',
+  changes: [
+    { type: 'ajuste', target: 'Atlantis - Rol y estadísticas', desc: 'Pasa de Atacante / Sanador a Defensor / Sanador. VIDA de 118 a 158, ATQ de 34 a 22, DEF de 12 a 30. VEL sin cambios (15).' },
+    { type: 'ajuste', target: 'Atlantis - Water Magnum (básico)', desc: 'Antes: «Tridente» poder 22 y chance de -3 DEF. Ahora: poder 16 y gana 14 de escudo al impactar.' },
+    { type: 'nuevo', target: 'Atlantis - Atlantis Mist', desc: 'NUEVA (sustituye a Abrasamiento Marino). Aplica Burla (rage): el enemigo solo puede atacarte a ti durante 2 turnos, también si estás en reserva o en 4v4. Poder 10, CD 3.' },
+    { type: 'buff', target: 'Atlantis - Water Ball', desc: 'Antes: «Abrazo del Océano» cura 26 HP y +10 DEF 2 turnos. Ahora: cura 30 HP y +8 DEF durante 2 turnos (CD 3).' },
+    { type: 'ajuste', target: 'Atlantis - ULTI: Atlantis Driver', desc: 'Antes: «Tsunami Ancestral» AoE poder 36 y -8 DEF (CD 7). Ahora: refleja el 40% del daño recibido durante 3 turnos, +12 DEF y recupera un 15% de su vida máxima (CD 6).' },
+    { type: 'ajuste', target: 'Atlantis - Nombres', desc: 'Las habilidades usan los nombres del anime/manga: Water Magnum, Atlantis Mist, Water Ball y Atlantis Driver.' }
+  ]
+},
+
+{
+  version: 'v1.16',
+  date: '05/12/26',
+  summary: 'REVAMPS de Hatsune Miku (sanadora de concierto), Orochimaru Girl (debilitadora pura) y Goku (DPS más fiable y legible).',
+  changes: [
+    { type: 'ajuste', target: 'Hatsune Miku - Rol y estadísticas', desc: 'Sanadora / Soporte centrada en curar de verdad. VIDA de 98 a 122, ATQ de 22 a 20, DEF de 17 a 20, VEL de 15 a 22.' },
+    { type: 'buff', target: 'Hatsune Miku - Ritmo sanador', desc: 'Antes: solo curaba 20 HP (sin daño). Ahora: ataque de poder 15 que además cura 10 HP a TODO el equipo.' },
+    { type: 'buff', target: 'Hatsune Miku - Nota brillante', desc: 'Antes: +6 ATQ durante 2 turnos. Ahora: cura 30 HP a un aliado y limpia 1 debufo (CD 3).' },
+    { type: 'buff', target: 'Hatsune Miku - Coro hipnótico', desc: 'Antes: 30 de escudo. Ahora: 36 de escudo y +6 DEF durante 2 turnos (CD 3).' },
+    { type: 'ajuste', target: 'Hatsune Miku - ULTI: Sinfonía estelar', desc: 'Antes: ataque de poder 35 (CD 6). Ahora: cura 26 HP a todo el equipo y +5 ATQ al equipo durante 2 turnos (CD 5).' },
+
+    { type: 'ajuste', target: 'Orochimaru (Girl) - Rol', desc: 'Pasa a ser SOLO Debilitadora (antes Control / Debilitador / Soporte). Sin curas ni buffs propios.' },
+    { type: 'ajuste', target: 'Orochimaru (Girl) - Estadísticas', desc: 'VIDA 118 (antes 125), ATQ 21 (antes 25), DEF 15 (antes 16), VEL 23 (antes 20).' },
+    { type: 'ajuste', target: 'Orochimaru (Girl) - Manos de Serpientes Ocultas', desc: 'Antes: poder 22 y ralentizar. Ahora: poder 14 y -6 ATQ durante 2 turnos.' },
+    { type: 'ajuste', target: 'Orochimaru (Girl) - Espada Kusanagi', desc: 'Antes: poder 24 y -7 DEF. Ahora: poder 16, -8 DEF durante 3 turnos y veneno 4 de daño × 2 turnos.' },
+    { type: 'ajuste', target: 'Orochimaru (Girl) - Miasma de la Serpiente Blanca', desc: 'Sustituye a «Poder de la Serpiente Blanca» (cura 40% y +10 DEF). Ahora: poder 12, -7 ATQ y -7 VEL durante 3 turnos, y -25% curación recibida durante 2 turnos.' },
+    { type: 'ajuste', target: 'Orochimaru (Girl) - ULTI: Técnica de Ocho Ramificaciones', desc: 'Antes: poder 30, -9 DEF, -8 ATQ, ralentizar y robo de vida. Ahora: poder 18, -9 ATQ, -9 DEF y ralentizar 20% durante 3 turnos. Sin lifesteal.' },
+
+    { type: 'buff', target: 'Goku - Rol y estadísticas', desc: 'DPS puro más legible. VIDA de 100 a 112, ATQ de 30 a 27, DEF de 9 a 12, VEL de 12 a 24.' },
+    { type: 'buff', target: 'Goku - Pasiva Zenkai', desc: 'Al bajar del 35% de vida (1 vez): cura del 15% al 18% de vida máxima y el buff de ATQ de +8 a +10 durante 3 turnos.' },
+    { type: 'buff', target: 'Goku - Puño Saiyan', desc: 'Antes: «Puños poderosos» poder 23 y 70% de precisión. Ahora: poder 26 y 95% de precisión.' },
+    { type: 'buff', target: 'Goku - Super Saiyan', desc: 'Antes: +5 ATQ y +4 VEL durante 2 turnos (CD 2). Ahora: +10 ATQ y +8 VEL durante 3 turnos (CD 3).' },
+    { type: 'ajuste', target: 'Goku - Kamehameha', desc: 'Sustituye a «Poder del guión» (poder 25). Ahora: poder 26, 95% precisión y +15% probabilidad de crítico durante 2 turnos (CD 2).' },
+    { type: 'ajuste', target: 'Goku - ULTI: Super Kamehameha', desc: 'Antes: «HAMEAMEHA» poder 30, 80% precisión, CD 6. Ahora: poder 30, 90% precisión, CD 5.' }
+  ]
+},
+
+{
   version: 'v1.15',
   date: '05/12/26',
   summary: 'REVAMP de Naruto Uzumaki: de atacante genérico a carry de media partida con buffer ofensivo de equipo (clones), modo Kurama y ulti con sangrado.',

@@ -90,6 +90,88 @@
       id: 'temp_power', nombre: 'Banner Poder · Saitama · Rill · Gordon',
       imagen: IMG + 'banner_power.jpg', color: '#f87171',
       destacados: ['saitama', 'rill', 'gordon']
+    }),
+    tempBanner({
+      id: 'temp_healers', nombre: 'Banner Sanadores · Unohana · Nelliel · Hatsune Miku',
+      imagen: IMG + 'banner_healers.jpg', color: '#67e8f9',
+      destacados: ['unohana', 'nel', 'hatsume']
+    }),
+    tempBanner({
+      id: 'temp_tanks', nombre: 'Banner Guardianes · Atlantis · Vetto · Mereoleona',
+      imagen: IMG + 'banner_tanks.jpg', color: '#94a3b8',
+      destacados: ['atlantis', 'vetto', 'mereoleona']
+    }),
+    tempBanner({
+      id: 'temp_marks', nombre: 'Banner Marcas · Selena · Hirara · Orochimaru',
+      imagen: IMG + 'banner_marks.jpg', color: '#c084fc',
+      destacados: ['selena', 'hirara', 'orochigirl']
+    }),
+    tempBanner({
+      id: 'temp_bleach', nombre: 'Banner Shinigami · Aizen · Ichigo · Yoruichi',
+      imagen: IMG + 'banner_bleach.jpg', color: '#e879f9',
+      destacados: ['aizen', 'ichigo', 'yoruichi']
+    }),
+    tempBanner({
+      id: 'temp_clover', nombre: 'Banner Clover · Yuno · Mimosa · Asta',
+      imagen: IMG + 'banner_clover.jpg', color: '#4ade80',
+      destacados: ['yuno', 'mimosa', 'asta']
+    }),
+    tempBanner({
+      id: 'temp_dark', nombre: 'Banner Oscuridad · Shalltear · Power · Itachi',
+      imagen: IMG + 'banner_dark.jpg', color: '#64748b',
+      destacados: ['shalltear', 'power', 'itachi']
+    }),
+
+    // --- Nuevos: personajes que aún no habían sido destacados ---
+    tempBanner({
+      id: 'temp_fireforce', nombre: 'Banner Fire Force · Shinra · Hibiscus · Floryn',
+      imagen: IMG + 'banner_fireforce.jpg', color: '#fb7185',
+      destacados: ['shinra', 'hibiscus', 'floryn']
+    }),
+    tempBanner({
+      id: 'temp_clover2', nombre: 'Banner Clover II · Nozel · Charlotte · Gauche',
+      imagen: IMG + 'banner_clover2.jpg', color: '#60a5fa',
+      destacados: ['nozel', 'charlotte', 'gauche']
+    }),
+    tempBanner({
+      id: 'temp_clover3', nombre: 'Banner Clover III · Jack · Grey · Magna',
+      imagen: IMG + 'banner_clover3.jpg', color: '#f97316',
+      destacados: ['jack_ripper', 'grey', 'magna_swing']
+    }),
+    tempBanner({
+      id: 'temp_horror', nombre: 'Banner Horror · Sadako · Horror · Ryuk',
+      imagen: IMG + 'banner_horror.jpg', color: '#334155',
+      destacados: ['sadako', 'horror', 'ryuk']
+    }),
+    tempBanner({
+      id: 'temp_vtuber', nombre: 'Banner VTubers · Shylily · Okayu · Ayame',
+      imagen: IMG + 'banner_vtuber.jpg', color: '#f0abfc',
+      destacados: ['shylily', 'nekomata_okayu', 'nakiri_ayame']
+    }),
+    tempBanner({
+      id: 'temp_gacha', nombre: 'Banner Gacha · Ganyu · Wakamo · Mudrock',
+      imagen: IMG + 'banner_gacha.jpg', color: '#38bdf8',
+      destacados: ['ganyu_genshin', 'wakamo_blue_archive', 'mudrock_arknights']
+    }),
+    tempBanner({
+      id: 'temp_anime2', nombre: 'Banner Acción · Inosuke · Kisame · Reze',
+      imagen: IMG + 'banner_accion.jpg', color: '#a3e635',
+      destacados: ['inosuke_hashibira', 'kisame_hoshigaki', 'reze']
+    }),
+    tempBanner({
+      id: 'temp_fantasy2', nombre: 'Banner Fantasía II · Harribel · Belerick · Fediel',
+      imagen: IMG + 'banner_fantasy2.jpg', color: '#2dd4bf',
+      destacados: ['tier_harribel', 'belerick', 'fediel_granblue_fantasy']
+    }),
+    tempBanner({
+      id: 'temp_control2', nombre: 'Banner Control · Dizzy · Implacable · Stocking',
+      imagen: IMG + 'banner_control2.jpg', color: '#e879f9',
+      destacados: ['dizzy_guilty_gear', 'implacable_azur_lane', 'stocking_psg']
+    }),
+    tempBanner({
+      id: 'temp_starters', nombre: 'Banner Clásicos · Insomna · Rick · Sumo',
+      imagen: IMG + 'banner_classics.jpg', color: '#fbbf24',
+      destacados: ['insomna', 'ricksanchez', 'sumo']
     })
   ];
 

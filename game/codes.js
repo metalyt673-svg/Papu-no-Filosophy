@@ -34,6 +34,7 @@ window.REDEEM_CODES = {
   'SERVERLAUNCH': { frames: ['pnp_welcome'] },
   'THX450MEMBERS':    { coins: 500, chests: 5 },
   'TABULARASA':       { tickets: 10 },
+  'WELCOMESUMMONS':       { tickets: 999 },
 
   /* Cofres especiales */
   'COFREMONEDAS':     { special: { coin_box: 2 } },

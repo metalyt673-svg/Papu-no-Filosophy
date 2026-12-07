@@ -15,6 +15,102 @@
 const CHARACTERS = [
 
 
+{
+  id: 'vetto',
+  name: 'Vetto',
+  img: 'personajes/vetto.jpg',
+  classes: ['defensor'],
+  // Adaptación de Black Clover M (Hideout): tanque ofensivo con lifesteal, debuffs y Burla.
+  hp: 152,
+  atk: 26,
+  def: 28,
+  spd: 16,
+
+  passive: {
+    type: 'openingShield',
+    name: 'Instinto Bestial',
+    desc: 'Al comenzar su primer turno en combate gana 22 de escudo (fortaleza del Ojo del Sol de Medianoche).',
+    value: 22
+  },
+
+  moves: [
+    {
+      id: 'vetto_savage_blow',
+      name: 'Golpe Salvaje',
+      power: 18,
+      acc: 0.96,
+      desc: 'Savage Blow — Golpe furioso. Reduce el ATK del enemigo en 6 durante 2 turnos (Desarme).',
+      baseCooldown: 0,
+      type: 'attack',
+      effect: {
+        type: 'debuff',
+        stat: 'atk',
+        value: 6,
+        duration: 2,
+        prob: 1.0
+      }
+    },
+    {
+      id: 'vetto_savage_onslaught',
+      name: 'Embate Salvaje',
+      power: 20,
+      acc: 0.92,
+      desc: 'Savage Onslaught — Ráfaga a todos los enemigos. -6 DEF (2 turnos) y roba un 18% del daño como vida.',
+      baseCooldown: 3,
+      type: 'attack',
+      aoe: true,
+      effects: [
+        {
+          type: 'debuff',
+          stat: 'def',
+          value: 6,
+          duration: 2,
+          prob: 1.0
+        },
+        {
+          type: 'lifesteal',
+          value: 18,
+          duration: 1
+        }
+      ]
+    },
+    {
+      id: 'vetto_bear_claw',
+      name: 'Garra de Oso',
+      power: 26,
+      acc: 0.94,
+      desc: 'Bear Claw — Zarpazo bestial con 30% de robo de vida. Si el objetivo tiene debuffs, el robo sube al combinarse con la presión del equipo.',
+      baseCooldown: 3,
+      type: 'attack',
+      effect: {
+        type: 'lifesteal',
+        value: 30,
+        duration: 1
+      }
+    },
+    {
+      id: 'vetto_combined_taunt',
+      name: 'ULTI: Ataque Combinado',
+      power: 14,
+      acc: 1.0,
+      desc: 'Combined Attack — Provoca al enemigo (Burla 2 turnos) y se refuerza con +10 DEF durante 2 turnos.',
+      baseCooldown: 5,
+      type: 'attack',
+      effects: [
+        {
+          type: 'rage',
+          duration: 2,
+          prob: 1.0
+        },
+        {
+          type: 'tempDef',
+          value: 10,
+          duration: 2
+        }
+      ]
+    }
+  ]
+},
 
 {
   id: 'insomna',
@@ -2797,76 +2893,102 @@ const CHARACTERS = [
   id: 'orochigirl',
   name: 'Orochimaru',
   img: 'personajes/orochigirl.jpg',
-  classes: ['control', 'debilitador', 'soporte'],
-  hp: 125,
-  atk: 25,
-  def: 16,
-  spd: 20,
+  classes: ['debilitador'],
+  // Rol puro: apilar debuffs (ATK/DEF/SPD), veneno y frenos. Poco daño bruto.
+  hp: 118,
+  atk: 21,
+  def: 15,
+  spd: 23,
 
   moves: [
     {
       id: 'oro1',
       name: 'Manos de Serpientes Ocultas',
-      power: 22,
+      power: 14,
       acc: 0.97,
-      desc: 'Orochimaru invoca numerosas serpientes que atacan al enemigo y pueden paralizarlo.',
+      desc: 'Serpientes que muerden el brazo armado: daño bajo y -6 ATK durante 2 turnos.',
       baseCooldown: 0,
       type: 'attack',
       effect: {
-        type: 'slow',
-        value: 10,
+        type: 'debuff',
+        stat: 'atk',
+        value: 6,
         duration: 2,
-        prob: 0.9
+        prob: 1.0
       }
     },
-
     {
       id: 'oro2',
       name: 'Espada Kusanagi',
-      power: 24,
+      power: 16,
       acc: 0.94,
-      desc: 'Orochimaru utiliza la legendaria Kusanagi para realizar un ataque preciso que atraviesa las defensas del enemigo.',
+      desc: 'Kusanagi perfora la guardia: -8 DEF durante 3 turnos y veneno (4 dmg × 2 turnos).',
       baseCooldown: 2,
       type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'def',
-        value: 7,
-        duration: 3,
-        prob: 0.9
-      }
-    },
-
-    {
-      id: 'oro3',
-      name: 'Poder de la Serpiente Blanca',
-      power: 0,
-      acc: 1.0,
-      desc: 'Orochimaru regenera su cuerpo y adopta características de la Serpiente Blanca, recuperando vida y aumentando temporalmente su DEF.',
-      baseCooldown: 4,
-      type: 'support',
       effects: [
         {
-          type: 'selfHealPct',
-          value: 0.4
+          type: 'debuff',
+          stat: 'def',
+          value: 8,
+          duration: 3,
+          prob: 1.0
         },
         {
-          type: 'tempDef',
-          value: 10,
-          duration: 3
+          type: 'damageOverTime',
+          status: 'poison',
+          value: 4,
+          duration: 2,
+          prob: 1.0
         }
       ]
     },
-
+    {
+      id: 'oro3',
+      name: 'Miasma de la Serpiente Blanca',
+      power: 12,
+      acc: 0.95,
+      desc: 'Toxina que apaga la voluntad de pelear: -7 ATK y -7 SPD durante 3 turnos, y reduce la curación recibida un 25% durante 2 turnos.',
+      baseCooldown: 3,
+      type: 'attack',
+      effects: [
+        {
+          type: 'debuff',
+          stat: 'atk',
+          value: 7,
+          duration: 3,
+          prob: 1.0
+        },
+        {
+          type: 'debuff',
+          stat: 'spd',
+          value: 7,
+          duration: 3,
+          prob: 1.0
+        },
+        {
+          type: 'healReduction',
+          value: 25,
+          duration: 2,
+          prob: 1.0
+        }
+      ]
+    },
     {
       id: 'oro4',
       name: 'ULTI: Técnica de Ocho Ramificaciones',
-      power: 30,
-      acc: 0.90,
-      desc: 'Orochimaru adopta la forma de una gigantesca serpiente de ocho cabezas y arrasa al enemigo, debilitándolo con su poder monstruoso.',
-      baseCooldown: 7,
+      power: 18,
+      acc: 0.92,
+      desc: 'Ocho cabezas, ocho debilidades: -9 ATK, -9 DEF y ralentiza 20% SPD durante 3 turnos. Poco daño, máxima presión de debuffs.',
+      baseCooldown: 6,
       type: 'attack',
       effects: [
+        {
+          type: 'debuff',
+          stat: 'atk',
+          value: 9,
+          duration: 3,
+          prob: 1.0
+        },
         {
           type: 'debuff',
           stat: 'def',
@@ -2875,21 +2997,10 @@ const CHARACTERS = [
           prob: 1.0
         },
         {
-          type: 'debuff',
-          stat: 'atk',
-          value: 8,
+          type: 'slow',
+          value: 20,
           duration: 3,
           prob: 1.0
-        },
-        {
-          type: 'slow',
-          value: 8,
-          duration: 2,
-          prob: 0.9
-        },
-        {
-          type: 'lifesteal',
-          value: 15
         }
       ]
     }
@@ -10126,55 +10237,52 @@ const CHARACTERS = [
 },
 
 {
-  id: 'hirara',
+id: 'hirara',
   name: 'Hirara',
   img: 'personajes/hirara.jpg',
   classes: ['atacante', 'control'],
-
-  hp: 95,
-  atk: 31,
-  def: 10,
+  // Doble marca (carmesí + muerte) + invulnerabilidad breve en Twin Fans.
+  hp: 100,
+  atk: 27,
+  def: 12,
   spd: 22,
 
-  moves: [
+  passive: {
+    type: 'dualFanMarks',
+    name: 'Abanicos Gemelos',
+    desc: 'Kaerazu aplica Marca Carmesí y Meisen-e Marca de Muerte. Atacar con una marca suma +6 de daño; con ambas, +14. Twin Fans otorga invulnerabilidad breve para el combo.',
+    singleBonus: 6,
+    bothBonus: 14
+  },
 
+  moves: [
     {
       id: 'hirara_kaerazu',
       name: 'Kaerazu',
-      power: 22,
+      power: 16,
       acc: 0.95,
-      desc: 'Hirara libera una ráfaga de su abanico en forma de arco. Aplica una Marca Carmesí al enemigo durante 3 turnos.',
+      desc: 'Ráfaga de abanico en arco. Aplica Marca Carmesí (3 turnos).',
       baseCooldown: 0,
       type: 'attack',
-      effect: {
-        type: 'mark',
-        mark: 'crimson',
-        duration: 3
-      }
+      effect: { type: 'mark', mark: 'crimson', duration: 3 }
     },
-
     {
       id: 'hirara_meisen_e',
       name: 'Meisen-e',
-      power: 24,
-      acc: 0.95,
-      desc: 'Hirara se desplaza rápidamente hacia el enemigo y lo golpea con su abanico. Aplica una Marca de Muerte durante 3 turnos.',
+      power: 18,
+      acc: 0.94,
+      desc: 'Desplazamiento y golpe de abanico. Aplica Marca de Muerte (3 turnos).',
       baseCooldown: 2,
       type: 'attack',
-      effect: {
-        type: 'mark',
-        mark: 'death',
-        duration: 3
-      }
+      effect: { type: 'mark', mark: 'death', duration: 3 }
     },
-
     {
       id: 'hirara_infernal_torrent',
       name: 'Infernal Torrent',
-      power: 28,
-      acc: 0.9,
-      desc: 'Combina Kaerazu y Meisen-e en un ataque giratorio. Si el enemigo posee una Marca Carmesí, queda inmovilizado durante 1 turno.',
-      baseCooldown: 4,
+      power: 22,
+      acc: 0.92,
+      desc: 'Ataque giratorio. Si el enemigo tiene Marca Carmesí, queda aturdido 1 turno.',
+      baseCooldown: 3,
       type: 'attack',
       effect: {
         type: 'conditionalControl',
@@ -10183,38 +10291,34 @@ const CHARACTERS = [
         duration: 1
       }
     },
-
     {
       id: 'hirara_twin_fans',
       name: 'Twin Fans: Ukifune',
       power: 0,
       acc: 1.0,
-      desc: 'Hirara sincroniza sus dos abanicos. Durante 2 turnos obtiene +6 SPD y sus ataques contra enemigos que tengan las Marcas Carmesí y de Muerte infligen daño adicional.',
+      desc: 'Sincroniza los abanicos: +6 SPD (2 turnos) e invulnerabilidad durante 1 turno para entrar al combo.',
       baseCooldown: 5,
       type: 'support',
-      effect: {
-        type: 'tempSpd',
-        value: 6,
-        duration: 2
-      }
+      effects: [
+        { type: 'tempSpd', value: 6, duration: 2 },
+        { type: 'invulnerable', duration: 1 }
+      ]
     },
-
     {
       id: 'hirara_momijigari',
-      name: 'Forbidden Jutsu: Momijigari',
-      power: 32,
-      acc: 0.85,
-      desc: 'Hirara libera todo el poder de sus dos abanicos y atraviesa al enemigo con una sucesión de ataques. Si posee ambas Marcas, el daño aumenta y las consume.',
-      baseCooldown: 7,
+      name: 'ULTI: Forbidden Jutsu: Momijigari',
+      power: 28,
+      acc: 0.88,
+      desc: 'Ráfaga final. Si tiene ambas marcas: +20 de daño y las consume.',
+      baseCooldown: 6,
       type: 'attack',
       effect: {
         type: 'conditionalDamage',
         condition: 'crimson_and_death',
         value: 20,
-        consumeMarks: true
+        consumeMark: true
       }
     }
-
   ]
 },
 
@@ -10223,89 +10327,75 @@ const CHARACTERS = [
   name: 'Selena',
   img: 'personajes/selena.jpg',
   classes: ['mago', 'control', 'debilitador'],
+  // Marca abisal → detonación. Funciona en 3v3 y 4v4.
   hp: 105,
-  atk: 28,
+  atk: 24,
   def: 12,
   spd: 18,
 
+  passive: {
+    type: 'abyssalMark',
+    name: 'Marca Abisal',
+    desc: 'Trampa Abisal y Flecha Abisal aplican la marca al enemigo. Al atacar a un marcado sumas +8 de daño. Devoradora de Almas suma +12 extra sin gastar la marca. Oscuridad Primigenia suma +18 y consume la marca.',
+    markBonus: 8,
+    consumeOnHit: false
+  },
+
   moves: [
+    {
+      id: 'selena_abyssal_trap',
+      name: 'Trampa Abisal',
+      power: 10,
+      acc: 0.96,
+      desc: 'Trampa del abismo: aplica Marca Abisal (2 turnos) y -6 DEF durante 2 turnos.',
+      baseCooldown: 0,
+      type: 'attack',
+      effects: [
+        { type: 'abyssalMark', duration: 2 },
+        { type: 'debuff', stat: 'def', value: 6, duration: 2, prob: 1.0 }
+      ]
+    },
+    {
+      id: 'selena_abyssal_arrow',
+      name: 'Flecha Abisal',
+      power: 18,
+      acc: 0.90,
+      desc: 'Flecha que marca y controla: Marca Abisal (2 turnos) y aturde 1 turno.',
+      baseCooldown: 3,
+      type: 'attack',
+      effects: [
+        { type: 'abyssalMark', duration: 2 },
+        { type: 'stun', duration: 1, prob: 1.0 }
+      ]
+    },
     {
       id: 'selena_soul_eater',
       name: 'Devoradora de Almas',
-      power: 24,
-      acc: 0.95,
-      desc: 'Selena concentra el poder del Abismo y golpea al enemigo. Si el objetivo está marcado, inflige daño adicional.',
+      power: 22,
+      acc: 0.94,
+      desc: 'Golpe al marcado: +12 de daño extra si tiene Marca Abisal (no la consume).',
       baseCooldown: 2,
       type: 'attack',
       effect: {
         type: 'conditionalDamage',
         condition: 'marked',
-        value: 15
+        value: 12,
+        consumeMark: false
       }
     },
-
-    {
-      id: 'selena_abyssal_trap',
-      name: 'Trampa Abisal',
-      power: 8,
-      acc: 0.95,
-      desc: 'Coloca una trampa de energía abisal. El objetivo queda marcado y su DEF se reduce durante 2 turnos.',
-      baseCooldown: 3,
-      type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'def',
-        value: 6,
-        duration: 2,
-        mark: true
-      }
-    },
-
-    {
-      id: 'selena_abyssal_arrow',
-      name: 'Flecha Abisal',
-      power: 30,
-      acc: 0.75,
-      desc: 'Dispara una flecha de energía abisal. Si impacta, aturde al enemigo durante 1 turno y le aplica una Marca Abisal.',
-      baseCooldown: 4,
-      type: 'attack',
-      effect: {
-        type: 'stun',
-        duration: 1,
-        mark: true
-      }
-    },
-
     {
       id: 'selena_primal_darkness',
-      name: 'Oscuridad Primigenia',
-      power: 35,
-      acc: 0.9,
-      desc: 'Selena adopta su forma Abisal y desata un poderoso ataque. Si el enemigo está marcado, consume la Marca Abisal para aumentar considerablemente el daño.',
+      name: 'ULTI: Oscuridad Primigenia',
+      power: 28,
+      acc: 0.90,
+      desc: 'Forma abisal: si el enemigo está marcado, +18 de daño y consume la Marca Abisal.',
       baseCooldown: 5,
       type: 'attack',
       effect: {
         type: 'conditionalDamage',
         condition: 'marked',
-        value: 25,
+        value: 18,
         consumeMark: true
-      }
-    },
-
-    {
-      id: 'selena_sacred_sacrifice',
-      name: 'Sacrificio del Abismo',
-      power: 0,
-      acc: 1.0,
-      desc: 'Selena entra en comunión con el Abismo durante 2 turnos. Obtiene +8 ATK y +5 SPD, pero pierde 5 HP al activarlo.',
-      baseCooldown: 6,
-      type: 'support',
-      effect: {
-        type: 'selfBuff',
-        hpCost: 5,
-        atk: 8,
-        spd: 5,
-        duration: 2
       }
     }
   ]
@@ -11280,67 +11370,61 @@ const CHARACTERS = [
   name: 'Retsu Unohana',
   img: 'personajes/unohana.gif',
   classes: ['sanador', 'atacante'],
-  hp: 120,
-  atk: 24,
+  // Rol: sanadora ofensiva (Bleach). Kaidō real para aliados + espadachina del Primer Kenpachi.
+  hp: 136,
+  atk: 29,
   def: 22,
-  spd: 17,
+  spd: 19,
 
   moves: [
     {
       id: 'gentle_slash',
-      name: 'Corte Preciso',
-      power: 24,
-      acc: 0.98,
-      desc: 'Un elegante corte con su Zanpakutō que reduce el ATK del enemigo.',
-      baseCooldown: 2,
+      name: 'Corte de Minazuki',
+      power: 20,
+      acc: 0.97,
+      desc: 'Corte preciso con Minazuki: daño fiable y cura 10 HP a todo el equipo.',
+      baseCooldown: 0,
       type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'atk',
-        value: 4,
-        prob: 0.80,
-        duration: 2
-      }
+      effect: { type: 'healTeam', value: 10 }
     },
     {
       id: 'healing_kido',
-      name: 'Kidō Curativo',
+      name: 'Kaidō',
       power: 0,
       acc: 1.0,
-      desc: 'Utiliza su excepcional Kidō médico para recuperar un 30% de su vida máxima.',
+      desc: 'Kidō médico de la 4ª División: cura 34 HP a un aliado y limpia 1 debufo.',
       baseCooldown: 3,
       type: 'support',
-      effect: {
-        type: 'selfHealPct',
-        value: 0.30
-      }
+      effects: [
+        { type: 'heal', value: 34 },
+        { type: 'cleanse', target: 'ally', count: 1 }
+      ]
     },
     {
       id: 'captain_presence',
       name: 'Presencia del Primer Kenpachi',
-      power: 0,
-      acc: 1.0,
-      desc: 'Libera parte de su verdadera fuerza, aumentando su ATK durante 3 turnos.',
-      baseCooldown: 4,
-      type: 'support',
-      effect: {
-        type: 'tempAtk',
-        value: 9,
-        duration: 3
-      }
+      power: 26,
+      acc: 0.95,
+      desc: 'Libera su sed de batalla: gran corte con 20% de robo de vida y +8 ATK durante 3 turnos.',
+      baseCooldown: 3,
+      type: 'attack',
+      effects: [
+        { type: 'lifesteal', value: 20, duration: 1 },
+        { type: 'tempAtk', value: 8, duration: 3 }
+      ]
     },
     {
       id: 'minazuki',
       name: 'ULTI: Bankai - Minazuki',
-      power: 30,
-      acc: 0.90,
-      desc: 'Desata su Bankai, envolviendo el campo en sangre y realizando un devastador ataque mientras recupera un 20% de su vida máxima.',
-      baseCooldown: 6,
+      power: 34,
+      acc: 0.92,
+      desc: 'Bankai de sangre: daño alto, cura 14 HP a todo el equipo y recupera un 12% de su vida máxima.',
+      baseCooldown: 5,
       type: 'attack',
-      effect: {
-        type: 'selfHealPct',
-        value: 0.20
-      }
+      effects: [
+        { type: 'healTeam', value: 14 },
+        { type: 'selfHealPct', value: 0.12 }
+      ]
     }
   ]
 },
@@ -11499,64 +11583,58 @@ const CHARACTERS = [
   name: 'Nelliel',
   img: 'personajes/nel.gif',
   classes: ['atacante', 'sanador'],
-  hp: 138,
-  atk: 30,
-  def: 24,
-  spd: 17,
+  // Rol: atacante-sanadora real. Pegar y curar en el mismo kit (básica sin CD + cura de aliado + lifesteal + ulti con cura de equipo).
+  hp: 142,
+  atk: 31,
+  def: 22,
+  spd: 20,
 
   moves: [
     {
       id: 'lanza_dash',
       name: 'Lanza Relámpago',
-      power: 22,
-      acc: 0.95,
-      desc: 'Nel atraviesa al enemigo con su lanza, reduciendo su DEF.',
-      baseCooldown: 2,
+      power: 20,
+      acc: 0.96,
+      desc: 'Embeste con la lanza: daño fiable y cura 10 HP a todo el equipo aliado.',
+      baseCooldown: 0,
       type: 'attack',
-      effect: {
-        type: 'debuff',
-        stat: 'def',
-        value: 4,
-        prob: 0.80,
-        duration: 2
-      }
+      effect: { type: 'healTeam', value: 10 }
     },
     {
       id: 'cero_doble',
       name: 'Cero Doble',
-      power: 25,
-      acc: 0.90,
-      desc: 'Absorbe un Cero y lo devuelve con el doble de fuerza.',
+      power: 28,
+      acc: 0.92,
+      desc: 'Devuelve un Cero potenciado. Roba un 22% del daño infligido como vida.',
       baseCooldown: 3,
       type: 'attack',
-      effect: null
+      effect: { type: 'lifesteal', value: 22, duration: 1 }
     },
     {
       id: 'instinto_protector',
       name: 'Instinto Protector',
       power: 0,
       acc: 1.0,
-      desc: 'El deseo de proteger a sus amigos le permite recuperar un 25% de su vida máxima.',
-      baseCooldown: 4,
+      desc: 'Protege a un aliado: cura 32 HP y limpia 1 debufo.',
+      baseCooldown: 3,
       type: 'support',
-      effect: {
-        type: 'selfHealPct',
-        value: 0.25
-      }
+      effects: [
+        { type: 'heal', value: 32 },
+        { type: 'cleanse', target: 'ally', count: 1 }
+      ]
     },
     {
       id: 'gamuza_resurreccion',
       name: 'ULTI: Resurrección - Gamuza',
-      power: 30,
-      acc: 0.90,
-      desc: 'Libera su verdadera forma Arrancar, causando un enorme daño y aumentando su ATK durante 3 turnos.',
-      baseCooldown: 6,
+      power: 32,
+      acc: 0.92,
+      desc: 'Forma Arrancar: gran daño, +8 ATK durante 3 turnos y cura 16 HP a todo el equipo.',
+      baseCooldown: 5,
       type: 'attack',
-      effect: {
-        type: 'tempAtk',
-        value: 10,
-        duration: 3
-      }
+      effects: [
+        { type: 'tempAtk', value: 8, duration: 3 },
+        { type: 'healTeam', value: 16 }
+      ]
     }
   ]
 },
@@ -14168,20 +14246,64 @@ const CHARACTERS = [
         duration: 2}
     } ]
 },
-     { id: 'hatsume', name: 'Hatsune Miku',  img: 'personajes/hatsume.jpg',  classes: ['sanador', 'soporte'], hp: 98, atk: 22, def: 17, spd: 15,
+     { id: 'hatsume', name: 'Hatsune Miku',  img: 'personajes/hatsume.jpg',  classes: ['sanador', 'soporte'],
+  // Rol: sanadora de concierto — básica que pega y cura al equipo; kits de cura, escudo y sinfonía de equipo.
+  hp: 122,
+  atk: 20,
+  def: 20,
+  spd: 22,
   moves: [
-    { id: 'hat1', name: 'Ritmo sanador', power: 0, acc: 1.0, desc: 'Ataque básico', 
-      baseCooldown: 0, type: 'support', effect: { type:'heal', value:20 }
+    {
+      id: 'hat1',
+      name: 'Ritmo sanador',
+      power: 15,
+      acc: 1.0,
+      desc: 'Nota de combate: daña al enemigo y cura 10 HP a todo el equipo aliado.',
+      baseCooldown: 0,
+      type: 'attack',
+      effect: { type: 'healTeam', value: 10 }
     },
-    { id: 'hat2', name: 'Nota brillante', power: 0, acc: 1.0, desc: 'sube atk (2 turnos)', 
-      baseCooldown: 2, type: 'support', effect: { type:'tempAtk', value:6, duration:2 }
+    {
+      id: 'hat2',
+      name: 'Nota brillante',
+      power: 0,
+      acc: 1.0,
+      desc: 'Canta para un aliado: cura 30 HP y limpia 1 debufo.',
+      baseCooldown: 3,
+      type: 'support',
+      effects: [
+        { type: 'heal', value: 30 },
+        { type: 'cleanse', target: 'ally', count: 1 }
+      ]
     },
-    { id: 'hat3', name: 'Coro hipnótico', power: 0, acc: 0.90, desc: 'se otorga un escudo ', 
-      baseCooldown: 2, type: 'support', effect: { type:'shield', value:30 }
+    {
+      id: 'hat3',
+      name: 'Coro hipnótico',
+      power: 0,
+      acc: 1.0,
+      desc: 'Envuelve a un aliado en el coro: 36 de escudo y +6 DEF durante 2 turnos.',
+      baseCooldown: 3,
+      type: 'support',
+      effects: [
+        { type: 'shield', value: 36 },
+        { type: 'tempDef', value: 6, duration: 2 }
+      ]
     },
-    { id: 'hat4', name: 'Sinfonía estelar', power: 35, acc: 0.85, desc: 'ataque fuerte', 
-      baseCooldown: 6, type: 'attack', effect: null
-    } ]
+    {
+      id: 'hat4',
+      name: 'ULTI: Sinfonía estelar',
+      power: 0,
+      acc: 1.0,
+      desc: 'Gran concierto: cura 26 HP a todo el equipo y +5 ATK al equipo durante 2 turnos.',
+      baseCooldown: 5,
+      type: 'support',
+      aoe: true,
+      effects: [
+        { type: 'heal', value: 26 },
+        { type: 'tempAtk', value: 5, duration: 2 }
+      ]
+    }
+  ]
 },
      { id: 'zoe', name: 'Zoe Lopez',  img: 'personajes/zoe.jpeg',  classes: ['sanador', 'soporte'], hp: 113, atk: 22, def: 17, spd: 8,
   moves: [
@@ -14320,27 +14442,60 @@ const CHARACTERS = [
         duration: 2}
     } ]
 },
-     { id: 'goku', name: 'Goku',  img: 'personajes/goku.jpg',  classes: ['atacante'], hp: 100, atk: 30, def: 9, spd: 12,
+     { id: 'goku', name: 'Goku',  img: 'personajes/goku.jpg',  classes: ['atacante'],
+  // Rol: DPS puro. Setup SSJ → básicos y Kamehameha; ulti de cierre. Zenkai como comeback.
+  hp: 112,
+  atk: 27,
+  def: 12,
+  spd: 24,
 
-  passive: { type: 'lastStand', name: 'Zenkai', desc: 'La primera vez que su vida baja del 35%: recupera un 15% de su vida máxima y gana +8 ATK durante 3 turnos.', threshold: 0.35, healPercent: 0.15, atk: { value: 8, duration: 3 } },
+  passive: { type: 'lastStand', name: 'Zenkai', desc: 'La primera vez que su vida baja del 35%: recupera un 18% de su vida máxima y gana +10 ATK durante 3 turnos.', threshold: 0.35, healPercent: 0.18, atk: { value: 10, duration: 3 } },
   moves: [
-    { id: 'gok1', name: 'Puños poderosos', power: 23, acc: 0.70, desc: 'Ataque básico', 
-      baseCooldown: 0, type: 'attack', effect: null
+    {
+      id: 'gok1',
+      name: 'Puño Saiyan',
+      power: 26,
+      acc: 0.95,
+      desc: 'Golpe básico fiable. Buena precisión para mantener presión turno a turno.',
+      baseCooldown: 0,
+      type: 'attack',
+      effect: null
     },
-    { id: 'gok2', name: 'super saiyan', power: 0, acc: 1.0, desc: 'buff para atk y spd (2 turnos)', 
-      baseCooldown: 2, type: 'support', 
-      effects: [ 
-        { type:'tempAtk', value:5, duration:2 }, 
-        { type:'tempSpd', value:4, duration:2 } 
+    {
+      id: 'gok2',
+      name: 'Super Saiyan',
+      power: 0,
+      acc: 1.0,
+      desc: 'Transformación: +10 ATK y +8 SPD durante 3 turnos. El motor de su daño.',
+      baseCooldown: 3,
+      type: 'support',
+      effects: [
+        { type: 'tempAtk', value: 10, duration: 3 },
+        { type: 'tempSpd', value: 8, duration: 3 }
       ]
     },
-    { id: 'gok3', name: 'Poder del guión', power: 25, acc: 0.90, desc: 'Ataque muy potente', 
-      baseCooldown: 2, type: 'attack'
+    {
+      id: 'gok3',
+      name: 'Kamehameha',
+      power: 26,
+      acc: 0.95,
+      desc: 'Onda de ki concentrada. Además gana +15% probabilidad de crítico durante 2 turnos.',
+      baseCooldown: 2,
+      type: 'attack',
+      effect: { type: 'critChance', value: 15, duration: 2 }
     },
-    { id: 'gok4', name: 'HAMEAMEHA', power: 30, acc: 0.80, desc: 'Ataque extremadamente potente', 
-      baseCooldown: 6, type: 'attack', effect: null
-    } ]
-    },
+    {
+      id: 'gok4',
+      name: 'ULTI: Super Kamehameha',
+      power: 30,
+      acc: 0.90,
+      desc: 'El clásico de cierre. Gran daño a un objetivo. Mejor tras Super Saiyan.',
+      baseCooldown: 5,
+      type: 'attack',
+      effect: null
+    }
+  ]
+},
 	{ id: 'dyrroth', name: 'Dyrroth',  img: 'personajes/dyrroth.jpg',  classes: ['atacante'], hp: 140, atk: 30, def: 18, spd: 13,
   passive: { type: 'tripleBasic', name: 'Furia del abismo', desc: 'Cada 3 veces que conecta Garras letales, el tercer golpe daña a TODOS los enemigos y Dyrroth recupera un 15% de su vida máxima.', moveId: 'dyr1', every: 3, healPercent: 0.15, readyDesc: '¡Golpe cargado! Daña a TODOS los enemigos y cura a Dyrroth' },
   moves: [
@@ -14927,58 +15082,59 @@ moves: [
   id: 'atlantis',
   name: 'Atlantis',
   img: 'personajes/atlantis.png',
-  classes: ['atacante', 'sanador'],
-  hp: 118,
-  atk: 34,
-  def: 12,
+  classes: ['defensor', 'sanador'],
+  // Rol: tanque-sanador (Kinnikuman). Aguanta golpes, provoca con Burla (rage)
+  // para atraer ataques incluso desde reserva / 4v4, cura aliados y refleja daño en el ulti.
+  hp: 158,
+  atk: 22,
+  def: 30,
   spd: 15,
   moves: [
     {
       id: 'att1',
-      name: 'Tridente',
-      power: 22,
-      acc: 0.99,
-      desc: 'Atlantis clava su tridente con fuerza, resquebrajando ligeramente la guardia del enemigo.',
+      name: 'Water Magnum',
+      power: 16,
+      acc: 0.98,
+      desc: 'ウォーターマグナム — Cañón de agua a presión. Daño moderado y gana 14 de escudo.',
       baseCooldown: 0,
       type: 'attack',
-      effect: { type: 'debuff', stat: 'def', value: 3, duration: 1, prob: 0.3 }
+      effect: { type: 'shield', value: 14 }
     },
     {
       id: 'att2',
-      name: 'Abrasamiento Marino',
-      power: 30,
-      acc: 0.92,
-      desc: 'Atlantis arrastra al enemigo con una corriente abrasiva, recuperando parte del daño infligido como vida propia.',
-      baseCooldown: 2,
+      name: 'Atlantis Mist',
+      power: 10,
+      acc: 1.0,
+      desc: 'アトランティスミスト — Niebla que fuerza el combate: el enemigo solo puede atacarte a TI (3 turnos en 3v3, 2 en 4v4; también en reserva).',
+      baseCooldown: 3,
       type: 'attack',
-      effects: [
-        { type: 'lifesteal', value: 18, duration: 1 }
-      ]
+      effect: { type: 'rage', duration: 2, duration3v3: 3, prob: 1.0 }
     },
     {
       id: 'att3',
-      name: 'Abrazo del Océano',
+      name: 'Water Ball',
       power: 0,
       acc: 1.0,
-      desc: 'Atlantis envuelve a un aliado en aguas sanadoras y refuerza su defensa temporalmente.',
+      desc: 'ウォーターボール — Orbe de agua curativa sobre un aliado (o tú): cura 30 HP y +8 DEF durante 2 turnos.',
       baseCooldown: 3,
       type: 'support',
       effects: [
-        { type: 'heal', value: 26 },
-        { type: 'tempDef', value: 10, duration: 2 }
+        { type: 'heal', value: 30 },
+        { type: 'tempDef', value: 8, duration: 2 }
       ]
     },
     {
       id: 'att4',
-      name: 'ULTI: Tsunami Ancestral',
-      power: 36,
-      acc: 0.87,
-      desc: 'Atlantis desata un tsunami que arrasa a todo el equipo enemigo por igual, debilitando su defensa.',
-      baseCooldown: 7,
-      type: 'attack',
-      aoe: true,
+      name: 'ULTI: Atlantis Driver',
+      power: 0,
+      acc: 1.0,
+      desc: 'アトランティスドライバー — Técnica definitiva: refleja el 40% del daño 3 turnos, +12 DEF y recupera un 15% de vida máxima.',
+      baseCooldown: 6,
+      type: 'support',
       effects: [
-        { type: 'debuff', stat: 'def', value: 8, duration: 3, prob: 0.9 }
+        { type: 'reflectDamage', value: 40, duration: 3 },
+        { type: 'tempDef', value: 12, duration: 3 },
+        { type: 'selfHealPct', value: 0.15 }
       ]
     }
   ]
