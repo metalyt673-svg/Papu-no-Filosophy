@@ -22,7 +22,7 @@
   };
 
   function isV4() {
-    return !!(typeof state !== 'undefined' && state.mode4v4 && V4.active);
+    return !!(typeof state !== 'undefined' && state.mode4v4 && V4.active && state.phase === 'battle');
   }
 
   function esc(s) {
@@ -422,7 +422,7 @@
     });
     (c.controlEffects || []).forEach(e => {
       if (!e) return;
-      const icon = e.type === 'freeze' ? '❄️' : e.type === 'charm' ? '💕' : e.type === 'fear' ? '😨' : e.type === 'slow' ? '🐌' : e.type === 'confuse' ? '🌀' : e.type === 'rage' ? '🤬' : '⚠️';
+      const icon = e.type === 'freeze' ? '❄️' : e.type === 'charm' ? '💕' : e.type === 'fear' ? '😨' : e.type === 'slow' ? '🐌' : e.type === 'confuse' ? '🌀' : e.type === 'rage' ? '🤬' : e.type === 'silence' ? '🤐' : '⚠️';
       out.push({ cls: 'ctrl', html: '', text: `${icon} ${e.type} (${e.remaining})` });
     });
     (c.specialEffects || []).forEach(e => {
@@ -505,6 +505,13 @@
     }).join('') || '<span class="small muted">Sin orden de turnos</span>';
   }
 
+  /* En una partida online cada jugador ve su equipo abajo y al rival arriba, y elige objetivo en su turno. */
+  function mpView() {
+    const m = W.MULTIJUGADOR && W.MULTIJUGADOR.MP;
+    return (m && m.active && !m.spectator && (m.role === 'p1' || m.role === 'p2')) ? m : null;
+  }
+  function viewKey() { const m = mpView(); return m ? m.role : 'p1'; }
+
   function renderField(root) {
     let field = root.querySelector('.v4-field');
     if (!field) {
@@ -548,10 +555,10 @@
     };
 
     field.innerHTML = `
-      <div class="v4-label enemy">${esc($('enemy-label') ? $('enemy-label').innerText : 'Rival')}</div>
-      <div class="v4-row">${[0,1,2,3].map(i => card('p2', i)).join('')}</div>
+      <div class="v4-label enemy">${esc(mpView() ? mpView().nick.opp : ($('enemy-label') ? $('enemy-label').innerText : 'Rival'))}</div>
+      <div class="v4-row">${[0,1,2,3].map(i => card(viewKey() === 'p1' ? 'p2' : 'p1', i)).join('')}</div>
       <div class="v4-label ally">Tu equipo</div>
-      <div class="v4-row">${[0,1,2,3].map(i => card('p1', i)).join('')}</div>
+      <div class="v4-row">${[0,1,2,3].map(i => card(viewKey(), i)).join('')}</div>
     `;
 
     field.querySelectorAll('.v4-card').forEach(el => {
@@ -559,10 +566,11 @@
       const i = Number(el.dataset.i);
       el.onclick = () => {
         if (!isV4() || state.phase !== 'battle') return;
-        if (key === 'p2' && state.turnOwner === 'p1') {
-          const c = state.teams.p2[i];
+        const meK = viewKey(), foeK = meK === 'p1' ? 'p2' : 'p1';
+        if (key === foeK && state.turnOwner === meK) {
+          const c = state.teams[foeK][i];
           if (!c || c.hp <= 0) return;
-          V4.targetIdx = i;
+          if (meK === 'p1') V4.targetIdx = i; else V4.aiTargetIdx = i;
           renderV4UI();
         }
       };
@@ -785,18 +793,119 @@
     };
 
     W.endTurn = function (finishedActor) {
-      if (!isV4()) return orig.endTurn.apply(this, arguments);
-      const actor = finishedActor || (state.turnOwner ? getActive(state.turnOwner) : null);
-      if (actor && typeof processEndOfTurnEffects === 'function') {
-        processEndOfTurnEffects(actor);
+      // Solo lógica 4v4 si el modo está realmente activo en batalla.
+      if (!isV4()) {
+        // Seguridad: si mode4v4 quedó a true fuera de batalla 4v4, no bloquear 3v3.
+        if (state && state.mode4v4 && !V4.active) state.mode4v4 = false;
+        return orig.endTurn.apply(this, arguments);
       }
-      advanceOrder();
-      startTurnActions();
-      updateTurnInfo();
-      W.updateArena();
-      renderV4UI();
-      if (state.mode === 'pve' && state.turnOwner === 'p2' && state.phase === 'battle') {
-        setTimeout(() => aiTakeTurn(), 900);
+      // Evita reentrada (stun/freeze en cadena) que podía colgar la batalla.
+      if (V4._endingTurn) {
+        // No tragar el fin de turno: liberar en el siguiente tick si se quedó pillado.
+        setTimeout(() => { V4._endingTurn = false; }, 0);
+        return;
+      }
+      V4._endingTurn = true;
+      try {
+        let actor = finishedActor || (state.turnOwner ? getActive(state.turnOwner) : null);
+        if (actor && typeof processEndOfTurnEffects === 'function') {
+          try { processEndOfTurnEffects(actor); } catch (e) { console.warn('[4v4] processEndOfTurnEffects', e); }
+        }
+
+        // Avanza el orden y salta muertos / aturdidos / congelados sin recursión profunda.
+        for (let guard = 0; guard < 16; guard++) {
+          advanceOrder();
+          syncActiveFromOrder();
+          if (state.phase === 'ended') break;
+
+          actor = getActive(state.turnOwner);
+          if (!actor || actor.hp <= 0) continue;
+
+          // Inicio de turno del siguiente (CDs, DoTs, muerte súbita, etc.)
+          try {
+            // startTurnActions puede volver a llamar endTurn si hay stun:
+            // con V4._endingTurn activo, esa reentrada se ignora y resolvemos aquí.
+            const stunned = actor.stunned > 0;
+            const frozen = typeof hasControlEffect === 'function' && hasControlEffect(actor, 'freeze');
+
+            if (stunned || frozen) {
+              log(stunned
+                ? `${actor.name} está aturdido y pierde su turno.`
+                : `❄️ ${actor.name} está congelado y pierde su turno.`);
+              try { processEndOfTurnEffects(actor); } catch (e) { /* ok */ }
+              continue; // siguiente en el orden
+            }
+
+            // Miedo: puede hacer perder el turno
+            try {
+              const fear = typeof getControlEffect === 'function' ? getControlEffect(actor, 'fear') : null;
+              if (fear) {
+                const failChance = Math.max(0, Math.min(1, Number(fear.failChance) || 0.5));
+                const roll = (typeof gameRandom === 'function') ? gameRandom() : Math.random();
+                if (roll < failChance) {
+                  log(`😨 ${actor.name} está aterrorizado y no puede actuar este turno.`);
+                  try { processEndOfTurnEffects(actor); } catch (e) { /* ok */ }
+                  continue;
+                }
+                log(`😨 ${actor.name} supera el miedo y consigue actuar.`);
+              }
+            } catch (e) { /* ok */ }
+
+            // Turno jugable: inicio de turno (CDs, DoT) sin recursión por stun.
+            state.turnCount = (state.turnCount || 0) + 1;
+            // Muerte súbita (misma lógica que startTurnActions)
+            try {
+              const SD = (typeof SUDDEN_DEATH_TURN !== 'undefined') ? SUDDEN_DEATH_TURN : 50;
+              const SD_CH = (typeof SUDDEN_DEATH_TURN_CHALLENGE !== 'undefined') ? SUDDEN_DEATH_TURN_CHALLENGE : 100;
+              const suddenDeathTurn = state.challengeMode ? SD_CH : SD;
+              if (!(window.COOP_HOOK && window.COOP_HOOK.active) && state.turnCount >= suddenDeathTurn && !state.suddenDeath) {
+                state.suddenDeath = true;
+                log('⚠️ ¡MUERTE SÚBITA ACTIVADA! Todos los personajes reciben 10 de daño por turno.');
+              }
+              if (state.suddenDeath) {
+                ['p1', 'p2'].forEach(p => {
+                  (state.teams[p] || []).forEach(char => {
+                    if (!char || char.hp <= 0) return;
+                    if (typeof isInvulnerable === 'function' && isInvulnerable(char)) return;
+                    let dmg = 10;
+                    if (char.shield > 0) {
+                      const abs = Math.min(char.shield, dmg);
+                      char.shield -= abs;
+                      dmg -= abs;
+                    }
+                    if (dmg > 0) char.hp = Math.max(0, char.hp - dmg);
+                  });
+                });
+                log('💀 Muerte súbita: Todos reciben 10 de daño.');
+              }
+            } catch (e) { /* ok */ }
+            try {
+              if (typeof processDamageOverTime === 'function') processDamageOverTime(actor);
+            } catch (e) { /* ok */ }
+            if (actor.hp <= 0) {
+              try { processEndOfTurnEffects(actor); } catch (e) { /* ok */ }
+              continue;
+            }
+            (actor.moves || []).forEach(m => {
+              if (m && m.cd > 0) m.cd = Math.max(0, m.cd - 1);
+            });
+            break; // este actor puede actuar
+          } catch (e) {
+            console.warn('[4v4] skip loop', e);
+            continue;
+          }
+        }
+
+        updateTurnInfo();
+        W.updateArena();
+        renderV4UI();
+        if (state.mode === 'pve' && state.turnOwner === 'p2' && state.phase === 'battle') {
+          setTimeout(() => {
+            try { aiTakeTurn(); } catch (e) { console.warn('[4v4][IA]', e); }
+          }, 900);
+        }
+      } finally {
+        V4._endingTurn = false;
       }
     };
 
@@ -827,8 +936,8 @@
     };
 
     W.renderMovesArea = function () {
-      // Usar mode4v4 aunque V4.active flqueee a medias
-      if (!(state && state.mode4v4)) return orig.renderMovesArea.apply(this, arguments);
+      // Solo UI 4v4 en batalla 4v4 real (evita dejar el 3v3 sin botón de cambio / roto)
+      if (!isV4()) return orig.renderMovesArea.apply(this, arguments);
       const area = $('moves-area');
       if (!area) return;
       area.innerHTML = '';
@@ -856,7 +965,12 @@
         const nameClass = (m.type === 'support' || getMoveEffects(m).some(e => e && (e.type === 'heal' || e.type === 'shield' || (typeof e.type === 'string' && e.type.startsWith('temp')))))
           ? 'support' : 'attack';
         btn.innerHTML = `<div><span class="move-name ${nameClass}">${m.name}</span><span style="float:right" class="cooldown-badge">${m.cd > 0 ? ('CD:' + m.cd) : 'Listo'}</span></div><div class="move-desc">${m.desc}</div>`;
-        if (m.cd > 0 || actor.hp <= 0 || actor.stunned > 0 || (state.mode === 'pve' && owner === 'p2')) btn.disabled = true;
+        const silenced = !!(actor.silenced > 0);
+        const isBasic = (actor.moves && actor.moves[0] === m);
+        if (m.cd > 0 || actor.hp <= 0 || actor.stunned > 0 || (state.mode === 'pve' && owner === 'p2') || (silenced && !isBasic)) {
+          btn.disabled = true;
+          if (silenced && !isBasic) btn.title = '🤐 Silencio total: solo puedes usar el ataque básico';
+        }
         btn.onclick = () => onUseMove(owner, m.id);
         area.appendChild(btn);
       });

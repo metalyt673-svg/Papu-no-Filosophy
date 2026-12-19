@@ -35,6 +35,24 @@
   };
   const FALLBACK = ['⭐', null, '148,163,184', '#cbd5e1'];
 
+  /* Iconos de rol (carpeta items/roles/, junto a juego.html).
+     Cada clase se asocia a uno de los 5 roles; si la imagen no existe se usa el emoji de arriba. */
+  const ROLE_FOLDER = 'items/roles/';
+  const ROLE_FILES = {
+    dps:       '37378-dps.png',
+    healer:    '39839-healer.png',
+    debuffer:  '42585-debuffer.png',
+    tank:      '59771-tank.png',
+    supporter: '75545-supporter.png'
+  };
+  const CLASS_ROLE = {
+    atacante: 'dps', mago: 'dps', asesino: 'dps', luchador: 'dps', contraataque: 'dps', antimagia: 'dps',
+    sanador: 'healer',
+    debilitador: 'debuffer', control: 'debuffer',
+    defensor: 'tank', tanque: 'tank', inmortal: 'tank',
+    soporte: 'supporter'
+  };
+
   const norm = s => String(s).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -42,7 +60,27 @@
   function info(raw) {
     const key = norm(raw);
     const d = CLASS_INFO[key] || FALLBACK;
-    return { icon: d[0], label: d[1] || cap(String(raw).trim()), rgb: d[2], txt: d[3] };
+    const role = CLASS_ROLE[key] || null;
+    return { icon: d[0], label: d[1] || cap(String(raw).trim()), rgb: d[2], txt: d[3], role,
+      img: role ? ROLE_FOLDER + ROLE_FILES[role] : null };
+  }
+
+  /* Etiquetas de clase con el icono de su rol. Si dos clases comparten rol (p. ej. atacante + mago),
+     la repetida se marca ci-dup: en modo Compacto se oculta para no ver el mismo icono dos veces. */
+  function chipsHTML(infos) {
+    const seen = {};
+    infos.forEach(i => { if (i.role) (seen[i.role] = seen[i.role] || []).push(i.label); });
+    const shown = {};
+    return infos.map(i => {
+      const dup = !!(i.role && shown[i.role]);
+      if (i.role) shown[i.role] = true;
+      const title = (!dup && i.role && seen[i.role].length > 1) ? seen[i.role].join(' · ') : i.label;
+      const ico = i.img
+        ? `<img class="ci-img" src="${esc(i.img)}" alt="" data-fb="${esc(i.icon)}" onerror="this.replaceWith(document.createTextNode(this.dataset.fb))">`
+        : i.icon;
+      return `<span class="ci-chip${dup ? ' ci-dup' : ''}" title="${esc(title)}" style="--c:${i.rgb};--ct:${i.txt}">` +
+        `<span class="ci-ico">${ico}</span><span class="ci-name">${esc(i.label)}</span></span>`;
+    }).join('');
   }
 
   /* ---------- estilos ---------- */
@@ -63,7 +101,19 @@
       .ci-chip{display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:999px;
         font-size:10px; line-height:1.5; font-weight:700; white-space:nowrap;
         color:var(--ct); background:rgba(var(--c),.16); border:1px solid rgba(var(--c),.42)}
-      .ci-ico{font-size:12px; line-height:1}
+      .ci-ico{font-size:12px; line-height:1; display:inline-flex; align-items:center}
+      .ci-chip:has(.ci-img){padding-left:3px}
+      /* tamaño del icono de rol (con !important: .char img y .glossary-detail-header img lo pisarían) */
+      .ci-chip .ci-img{width:16px !important; height:16px !important; max-width:none !important; min-width:0 !important;
+        margin:0 !important; padding:0 !important; border:0 !important; border-radius:0 !important;
+        box-shadow:none !important; object-fit:contain; display:block; flex:0 0 auto}
+      html[data-rj-size="s"] .ci-chip .ci-img{width:18px !important; height:18px !important}
+      html[data-rj-size="l"] .ci-chip .ci-img{width:20px !important; height:20px !important}
+      .glossary-detail-classes .ci-chip .ci-img{width:22px !important; height:22px !important}
+      html[data-rj-size="s"] .ci-dup{display:none}
+      /* detalle del glosario */
+      .glossary-detail-classes{display:flex; flex-wrap:wrap; gap:6px; align-items:center}
+      .glossary-detail-classes .ci-chip{font-size:12px; padding:2px 10px 2px 4px}
 
       /* franja superior con el color de la primera clase */
       .char[data-rj]::before{content:""; position:absolute; left:0; right:0; top:0; height:3px;
@@ -132,11 +182,19 @@
       if (!raw.length) return;
       const infos = raw.map(info);
       box.dataset.rj = '1';
-      box.innerHTML = infos.map(i =>
-        `<span class="ci-chip" title="${esc(i.label)}" style="--c:${i.rgb};--ct:${i.txt}">` +
-        `<span class="ci-ico">${i.icon}</span><span class="ci-name">${esc(i.label)}</span></span>`).join('');
+      box.innerHTML = chipsHTML(infos);
       const card = box.closest('.char');
       if (card) { card.dataset.rj = '1'; card.style.setProperty('--c1', infos[0].rgb); }
+    });
+  }
+
+  /* Ficha de detalle del glosario: «mago · control» → etiquetas con icono de rol. */
+  function decorateDetail(root) {
+    root.querySelectorAll('.glossary-detail-classes:not([data-rj])').forEach(box => {
+      const raw = box.textContent.split(/\s*[,·]\s*/).filter(Boolean);
+      if (!raw.length) return;
+      box.dataset.rj = '1';
+      box.innerHTML = chipsHTML(raw.map(info));
     });
   }
 
@@ -153,8 +211,13 @@
       new MutationObserver(() => decorate(root)).observe(root, { childList: true, subtree: true });
       decorate(root);
     });
+    const det = document.getElementById('glossary-detail-body');
+    if (det) {
+      new MutationObserver(() => decorateDetail(det)).observe(det, { childList: true, subtree: true });
+      decorateDetail(det);
+    }
     setSize(getSize());
-    console.log('[rejilla.js] rejilla con tamaño ajustable e iconos de clase activa');
+    console.log('[rejilla.js] rejilla con tamaño ajustable e iconos de clase y rol activos');
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

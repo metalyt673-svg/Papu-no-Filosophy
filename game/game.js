@@ -1043,6 +1043,14 @@ function startMode(mode, withBans, opts){
   state.banPending = null;
   state.storyMode = false;
   state.mode4v4 = false;  // se reactiva en modo4v4.js si aplica
+  state.moveLock = false;
+  state._aiBusy = false;
+  try {
+    if (window.Modo4v4 && window.Modo4v4.V4) {
+      window.Modo4v4.V4.active = false;
+      window.Modo4v4.V4._endingTurn = false;
+    }
+  } catch (e) { /* ok */ }
   state.teams.p1 = [];
   state.teams.p2 = [];
   state.phase = 'select';
@@ -1566,6 +1574,19 @@ function startBattle(){
   state.activeIndex.p2 = 0;
   state.turnCount = 0;
   state.suddenDeath = false;
+  // Locks residuales de partidas anteriores (evitaban que la IA o el jugador actuaran).
+  state.moveLock = false;
+  state._aiBusy = false;
+  state._aiBusySince = 0;
+  // Esta startBattle es SOLO 3v3 (el 4v4 tiene su propio startBattle envuelto).
+  // Forzar limpieza del modo 4v4 residual.
+  state.mode4v4 = false;
+  try {
+    if (window.Modo4v4 && window.Modo4v4.V4) {
+      window.Modo4v4.V4.active = false;
+      window.Modo4v4.V4._endingTurn = false;
+    }
+  } catch (e) { /* ok */ }
 
   // Una vez empieza la batalla, la rejilla de selección de personajes (y el
   // botón "Comenzar batalla") ya no deben estar visibles ni operativos:
@@ -1942,10 +1963,22 @@ async function resolveMove(playerKey, moveId){
     move.cd = move.baseCooldown;
   }
 
-  updateArena();
+  try { updateArena(); } catch (e) { console.warn(e); }
   if(checkKO()) return;
 
-  endTurn(actor);
+  // Siempre cierra el turno (salvo KO de fin de batalla).
+  try {
+    endTurn(actor);
+  } catch (e) {
+    console.warn('[resolveMove] endTurn', e);
+    state.turnOwner = (state.turnOwner === 'p1') ? 'p2' : 'p1';
+    state.moveLock = false;
+    state._aiBusy = false;
+    try { updateArena(); updateTurnInfo(); } catch (e2) {}
+    if (state.mode === 'pve' && state.turnOwner === 'p2') {
+      setTimeout(() => { try { aiTakeTurn(); } catch (err) {} }, 500);
+    }
+  }
 }
 
 // Efectos que una habilidad de ataque aplica sobre el propio lanzador
@@ -2976,6 +3009,7 @@ function processEndOfTurnEffects(target){
   processTempEffects(target);
   processSpecialEffects(target);
   processAbyssalMarks(target);
+  try { processNamedMarks(target); } catch (e) { /* ok */ }
 }
 
 // ¿La habilidad ignora escudos? (effect/effects con type 'ignoreShield')
@@ -3209,37 +3243,60 @@ function performSwap(player, newIndex, consumeTurn=false){
 
 /* end turn */
 function endTurn(finishedActor = null){
-  const actor = finishedActor || (state.turnOwner ? getActive(state.turnOwner) : null);
+  // 3v3 / motor base. El 4v4 puede envolver esta función; aquí nunca debe "tragarse" el turno.
+  try {
+    if (state.phase !== 'battle') return;
 
-  if(actor){
-    processEndOfTurnEffects(actor);
-  }
+    const actor = finishedActor || (state.turnOwner ? getActive(state.turnOwner) : null);
 
-  // Marca que este jugador ya actuó en la ronda en curso.
-  if(!state.roundActed) state.roundActed = { p1: false, p2: false };
-  state.roundActed[state.turnOwner] = true;
-
-  if(state.roundActed.p1 && state.roundActed.p2){
-    // Ronda completa: se reevalúa la iniciativa según la SPD efectiva actual
-    // (buffs, ralentizar, etc. ya cuentan, no solo la del inicio de la batalla).
-    state.roundActed.p1 = false;
-    state.roundActed.p2 = false;
-    const prevOwner = state.turnOwner;
-    const initiative = decideRoundInitiative();
-    state.turnOwner = initiative.owner;
-    if(state.turnOwner !== prevOwner){
-      log(`⚡ Nueva ronda: ${(state.turnOwner==='p1'?'Jugador 1':(state.mode==='pve'?'IA':'Jugador 2'))} es más rápido (SPD ${initiative.s1} vs ${initiative.s2}) y toma la iniciativa.`);
+    if (actor) {
+      try { processEndOfTurnEffects(actor); } catch (e) { console.warn('[endTurn] processEOT', e); }
     }
-  } else {
-    state.turnOwner = (state.turnOwner==='p1') ? 'p2' : 'p1';
-  }
 
-  startTurnActions();
-  updateTurnInfo();
-  updateArena();
+    // Marca que este jugador ya actuó en la ronda en curso.
+    if (!state.roundActed) state.roundActed = { p1: false, p2: false };
+    if (state.turnOwner) state.roundActed[state.turnOwner] = true;
 
-  if(state.mode==='pve' && state.turnOwner==='p2'){
-    setTimeout(()=> { try { aiTakeTurn(); } catch(e){ console.warn('[IA]', e); } }, 900);
+    if (state.roundActed.p1 && state.roundActed.p2) {
+      state.roundActed.p1 = false;
+      state.roundActed.p2 = false;
+      const prevOwner = state.turnOwner;
+      try {
+        const initiative = decideRoundInitiative();
+        state.turnOwner = initiative.owner;
+        if (state.turnOwner !== prevOwner) {
+          log(`⚡ Nueva ronda: ${(state.turnOwner==='p1'?'Jugador 1':(state.mode==='pve'?'IA':'Jugador 2'))} es más rápido (SPD ${initiative.s1} vs ${initiative.s2}) y toma la iniciativa.`);
+        }
+      } catch (e) {
+        state.turnOwner = (prevOwner === 'p1') ? 'p2' : 'p1';
+        console.warn('[endTurn] initiative', e);
+      }
+    } else {
+      state.turnOwner = (state.turnOwner === 'p1') ? 'p2' : 'p1';
+    }
+
+    try { startTurnActions(); } catch (e) { console.warn('[endTurn] startTurnActions', e); }
+    try { updateTurnInfo(); } catch (e) { /* ok */ }
+    try { updateArena(); } catch (e) { /* ok */ }
+
+    if (state.mode === 'pve' && state.turnOwner === 'p2' && state.phase === 'battle') {
+      setTimeout(() => {
+        try { aiTakeTurn(); } catch (e) { console.warn('[IA]', e); }
+      }, 900);
+    }
+  } catch (e) {
+    console.warn('[endTurn] fatal', e);
+    // Último recurso: alternar turno para no dejar la partida pillada
+    try {
+      state.turnOwner = (state.turnOwner === 'p1') ? 'p2' : 'p1';
+      state.moveLock = false;
+      state._aiBusy = false;
+      updateTurnInfo();
+      updateArena();
+      if (state.mode === 'pve' && state.turnOwner === 'p2') {
+        setTimeout(() => { try { aiTakeTurn(); } catch (err) {} }, 500);
+      }
+    } catch (e2) { /* ok */ }
   }
 }
 
@@ -3876,8 +3933,14 @@ async function aiExecuteAction(action){
 async function aiTakeTurn(){
   if(state.phase !== 'battle' || state.turnOwner !== 'p2') return;
   // Evita solapar dos turnos de IA si endTurn programa otro setTimeout.
-  if(state._aiBusy) return;
+  // Si el flag quedó pillado de una partida anterior, lo liberamos.
+  if(state._aiBusy){
+    const stuckSince = state._aiBusySince || 0;
+    if (stuckSince && (Date.now() - stuckSince) < 8000) return;
+    state._aiBusy = false;
+  }
   state._aiBusy = true;
+  state._aiBusySince = Date.now();
 
   let endedBySwap = false;
   try {

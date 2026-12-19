@@ -112,6 +112,16 @@
     }
   }
 
+  /* 4v4: objetivo enemigo elegido por cada jugador (V4.targetIdx = p1, V4.aiTargetIdx = p2).
+     Se envía con cada acción y se guarda en la copia de resincronización para que ambos lados coincidan. */
+  function v4Obj() { try { return (state.mode4v4 && window.Modo4v4 && window.Modo4v4.V4) || null; } catch (e) { return null; } }
+  function getV4Tidx(role) { const V = v4Obj(); return V ? (role === 'p1' ? V.targetIdx : V.aiTargetIdx) : undefined; }
+  function setV4Tidx(role, i) {
+    const V = v4Obj();
+    if (!V || !Number.isInteger(i) || i < 0 || i > 3) return;
+    if (role === 'p1') V.targetIdx = i; else V.aiTargetIdx = i;
+  }
+
   const oppRole = () => (MP.role === 'p1' ? 'p2' : 'p1');
   const nickOf = p => (MP.spectator ? MP.pn[p] : (p === MP.role ? MP.nick.me : MP.nick.opp));
   const avatarOf = p => (MP.spectator ? MP.pa[p] : (p === MP.role ? MP.avatar.me : MP.avatar.opp));
@@ -288,7 +298,7 @@
   function send(msg) {
     try { if (MP.conn && MP.conn.open) MP.conn.send(msg); } catch (e) { /* conexión cerrada */ }
     // Las acciones del anfitrión también se reenvían a los espectadores.
-    if (MP.isHost && !MP.spectator && SPEC_ACTIONS[msg.t]) relaySpec({ t: msg.t, by: 'p1', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx });
+    if (MP.isHost && !MP.spectator && SPEC_ACTIONS[msg.t]) relaySpec({ t: msg.t, by: 'p1', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx, tidx: msg.tidx });
   }
 
   /* ---------------- Espectadores: lado anfitrión ---------------- */
@@ -366,7 +376,8 @@
     return JSON.parse(JSON.stringify({
       teams: state.teams, activeIndex: state.activeIndex, turnOwner: state.turnOwner,
       turnCount: state.turnCount, suddenDeath: state.suddenDeath, roundActed: state.roundActed,
-      phase: state.phase, rng: rngS, applied: MP.applied, logLen: MP.specLog.length
+      phase: state.phase, rng: rngS, applied: MP.applied, logLen: MP.specLog.length,
+      v4: v4Obj() ? { order: v4Obj().order, pos: v4Obj().orderPos, t: v4Obj().targetIdx, a: v4Obj().aiTargetIdx } : null
     }));
   }
 
@@ -398,6 +409,24 @@
     if (!el) return;
     el.textContent = msg || '';
     el.style.color = isError ? '#fca5a5' : '';
+  }
+
+
+  /* Mensajes de error de red comprensibles (y el error real en la consola del navegador, F12). */
+  function netErrorText(err) {
+    const t = (err && (err.type || err.message)) || 'desconocido';
+    try { console.error('[multijugador] error de red:', err); } catch (e) { /* ignorar */ }
+    const hints = {
+      'network': 'No se pudo contactar con el servidor de salas. Revisa tu conexión a internet, la VPN o el antivirus/firewall.',
+      'server-error': 'El servidor de salas no responde ahora mismo. Inténtalo de nuevo en unos minutos.',
+      'socket-error': 'Se cortó la conexión con el servidor de salas. Inténtalo de nuevo.',
+      'socket-closed': 'Se cerró la conexión con el servidor de salas. Inténtalo de nuevo.',
+      'webrtc': 'No se pudo abrir la conexión directa con el otro jugador (red o firewall).',
+      'negotiation-failed': 'No se pudo abrir la conexión directa con el otro jugador (red o firewall).',
+      'browser-incompatible': 'Este navegador no admite WebRTC. Prueba con Chrome, Edge o Firefox actualizados.',
+      'unavailable-id': 'Ese código de sala ya está en uso. Inténtalo de nuevo.'
+    };
+    return (hints[t] || 'Error de conexión') + ' (' + t + ')';
   }
 
   function resetNetwork() {
@@ -475,7 +504,14 @@
       try { peer = new window.Peer(ID_PREFIX + code, { debug: 0 }); }
       catch (e) { return failLobby('No se pudo crear la sala: ' + e.message); }
       MP.peer = peer;
+      let roomOpened = false;
+      const openTimer = setTimeout(() => {
+        if (!roomOpened && MP.peer === peer && !MP.active) failLobby('No se pudo contactar con el servidor de salas (tiempo agotado). Revisa tu conexión a internet, la VPN o el firewall.');
+      }, 15000);
+      // Si el servidor de salas corta la conexión con el anfitrión, se vuelve a registrar la sala.
+      peer.on('disconnected', () => { if (roomOpened && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* ignorar */ } } });
       peer.on('open', () => {
+        roomOpened = true; clearTimeout(openTimer);
         MP.code = code;
         byId('mp-step-choose').style.display = 'none';
         byId('mp-step-wait').style.display = '';
@@ -490,12 +526,13 @@
         attachConn(conn);
       });
       peer.on('error', err => {
+        clearTimeout(openTimer);
         if (err && err.type === 'unavailable-id' && attempt < 5) {
           try { peer.destroy(); } catch (e) { /* ignorar */ }
           return tryCreate(attempt + 1);
         }
         if (MP.active) return;   // errores tardíos durante la partida los gestiona onClose
-        failLobby('Error de conexión: ' + ((err && (err.type || err.message)) || 'desconocido'));
+        failLobby(netErrorText(err));
       });
     };
     tryCreate(0);
@@ -526,7 +563,7 @@
       clearTimeout(timer);
       if (MP.active) return;
       const t = err && err.type;
-      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : 'Error de conexión: ' + (t || (err && err.message) || 'desconocido'));
+      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : netErrorText(err));
     });
   }
 
@@ -586,7 +623,7 @@
         if (MP.active && state.phase === 'select') { updateTurnInfo(); tryStartBattle(); }
         return;
       case 'ban': case 'move': case 'swap': case 'surrender': case 'skip':
-        if (MP.isHost && MP.active) relaySpec({ t: msg.t, by: 'p2', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx });
+        if (MP.isHost && MP.active) relaySpec({ t: msg.t, by: 'p2', id: msg.id, moveId: msg.moveId, target: msg.target, idx: msg.idx, tidx: msg.tidx });
         MP.queue.push(msg);
         drain();
         return;
@@ -647,6 +684,7 @@
     MP.rematch = { me: false, opp: false };
     MP.ended = false;
     MP.recorded = false;
+    MP.rankResult = null;
     seedRng(MP.seed);
     if (MP.isHost) {
       // Partida (o revancha) nueva: se reinicia el historial y se avisa a todos los espectadores.
@@ -791,6 +829,7 @@
     state.turnCount = d.turnCount; state.suddenDeath = d.suddenDeath;
     state.roundActed = d.roundActed; state.phase = d.phase;
     rngS = d.rng >>> 0; MP.applied = d.applied;
+    if (d.v4 && v4Obj()) { const V = v4Obj(); V.order = d.v4.order || V.order; V.orderPos = d.v4.pos | 0; V.targetIdx = d.v4.t | 0; V.aiTargetIdx = d.v4.a | 0; }
     state.moveLock = false; MP.busy = false; MP.frozen = false; MP.specResync = false;
     MP.hashes = { me: {}, opp: {} };
     updateArena(); updateTurnInfo();
@@ -844,6 +883,7 @@
       const actor = getActive(opp);
       const move = actor && actor.moves.find(m => m.id === msg.moveId);
       if (state.turnOwner !== opp || !actor || !move || move.cd > 0) { return desync(MP.applied); }
+      setV4Tidx(opp, msg.tidx);
       MP.applyingRemote = true;
       MP.presetTarget = { value: (msg.target === undefined ? null : msg.target) };
       try { await MP.origOnUseMove(opp, msg.moveId); }
@@ -878,6 +918,9 @@
       MP.recorded = true;
       try { if (window.PERFIL && window.PERFIL.recordMultiplayer) window.PERFIL.recordMultiplayer(winner === MP.role); }
       catch (e) { /* el perfil nunca debe romper la partida */ }
+      // Puntos de rango online (rangos.js): solo partidas con batalla real
+      try { if (MP.started && window.RANGOS && typeof window.RANGOS.onMatchEnd === 'function') MP.rankResult = window.RANGOS.onMatchEnd(winner === MP.role); }
+      catch (e) { MP.rankResult = null; }
     }
     const mine = byId('mp-surrender-btn'); if (mine) mine.style.display = 'none';
     let title;
@@ -898,6 +941,7 @@
         sub = (sub ? sub + ' · ' : '') + `${ico} +${arenaGain} Arena`;
       }
     } catch (e) { arenaGain = 0; }
+    if (MP.rankResult && MP.rankResult.text) sub = (sub ? sub + ' · ' : '') + MP.rankResult.text;
 
     MP.result = { title, sub, arenaGain };
     const t = byId('turnInfo'); if (t) t.innerText = title;
@@ -918,6 +962,12 @@
       <button id="mp-exit" class="class-btn">🚪 Salir al menú</button></div>`;
   }
 
+  /* Bloque de rango (icono, puntos y progreso) de la tarjeta final: lo genera rangos.js */
+  function rankBlock() {
+    try { return (MP.rankResult && window.RANGOS && window.RANGOS.resultHTML) ? window.RANGOS.resultHTML(MP.rankResult) : ''; }
+    catch (e) { return ''; }
+  }
+
   function showEndUi() {
     const r = MP.result || { title: '', sub: '' };
     const area = byId('moves-area');
@@ -932,7 +982,7 @@
       document.body.appendChild(ov);
     }
     ov.style.display = 'flex';
-    ov.innerHTML = `<div class="mp-result-card"><h2>${esc(r.title)}</h2><p class="small">${esc(r.sub)}</p>${endButtonsHTML()}
+    ov.innerHTML = `<div class="mp-result-card"><h2>${esc(r.title)}</h2><p class="small">${esc(r.sub)}</p>${rankBlock()}${endButtonsHTML()}
       <button id="mp-result-close" class="class-btn" style="margin-top:8px">Ver el combate</button></div>`;
     bindEndButtons(ov);
     const close = byId('mp-result-close');
@@ -1025,7 +1075,7 @@
       if (MP.spectator) return;
       if (MP.started || state.phase !== 'select') return;
       const mine = state.teams[MP.role];
-      if (mine.length !== 3 || MP.ready.me) return;
+      if (mine.length !== teamSize() || MP.ready.me) return;
       // Solo personajes desbloqueados de TU colección
       if (window.Coleccion && typeof window.Coleccion.estaDesbloqueado === 'function') {
         const locked = mine.filter(c => !window.Coleccion.estaDesbloqueado(c.id));
@@ -1076,7 +1126,7 @@
           target = chosen == null ? null : chosen;
         }
         if (state.phase !== 'battle' || state.turnOwner !== MP.role) return;
-        send({ t: 'move', moveId, target });
+        send({ t: 'move', moveId, target, tidx: getV4Tidx(MP.role) });
         MP.presetTarget = { value: target };
         lockButtons();
         await orig.onUseMove(playerKey, moveId);
@@ -1116,7 +1166,7 @@
       } else if (state.phase === 'select') {
         el.innerText = MP.ready.me
           ? `Esperando a ${MP.nick.opp}…${MP.ready.opp ? ' (ya está listo)' : ''}`
-          : `Elige 3 personajes y pulsa «Estoy listo»${MP.ready.opp ? ` — ${MP.nick.opp} ya está listo` : ''}`;
+          : `Elige ${teamSize()} personajes y pulsa «Estoy listo»${MP.ready.opp ? ` — ${MP.nick.opp} ya está listo` : ''}`;
       } else if (state.phase === 'battle') {
         el.innerText = `Turno ${state.turnCount}: ${nickOf(state.turnOwner)}${state.turnOwner === MP.role ? ' (tú)' : ''}${state.suddenDeath ? ' ⚠️ MUERTE SÚBITA' : ''}`;
       }
@@ -1191,7 +1241,7 @@
       clearTimeout(timer);
       if (MP.active) return;
       const t = err && err.type;
-      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : 'Error de conexión: ' + (t || (err && err.message) || 'desconocido'));
+      failLobby(t === 'peer-unavailable' ? 'No existe ninguna sala con ese código.' : netErrorText(err));
     });
   }
 
@@ -1303,7 +1353,7 @@
       }).filter(Boolean);
     };
     const t1 = build('p1'), t2 = build('p2');
-    if (t1.length !== 3 || t2.length !== 3) return showInfoBanner('⚠️ No se pudieron cargar los equipos de la partida.');
+    if (t1.length !== teamSize() || t2.length !== teamSize()) return showInfoBanner('⚠️ No se pudieron cargar los equipos de la partida.');
     state.teams.p1 = t1; state.teams.p2 = t2;
     MP.started = true;
     MP.origStartBattle();

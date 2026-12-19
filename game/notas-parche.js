@@ -12,6 +12,30 @@
 const PATCH_NOTES = [
 
 {
+  version: 'v1.21',
+  date: '19/12/26',
+  summary: 'NUEVO: nivel de coleccionista. Tus skins dan puntos y subes de Junior a Renowned Collector.',
+  changes: [
+    { type: 'nuevo', target: 'Coleccionista', desc: 'Cada skin suma puntos según su rareza (Común 1, Rara 2, Épica 4, Legendaria 8, Evento 10). Niveles: Junior, Amateur, Expert, Exalted, Mega, World y Renowned Collector.' },
+    { type: 'nuevo', target: 'Colección por rareza', desc: 'Mi perfil y la Tienda de skins muestran cuántas skins tienes del total de cada rareza, tus puntos y lo que falta para el siguiente nivel.' },
+    { type: 'nuevo', target: 'Nivel permanente', desc: 'El nivel de coleccionista no tiene temporadas y nunca baja. Al subir de nivel sale un aviso en pantalla.' }
+  ]
+},
+
+{
+  version: 'v1.20',
+  date: '18/12/26',
+  summary: 'NUEVO: rangos online por temporadas. Ganas puntos jugando al Multijugador y subes de Warrior a Mythical Immortal.',
+  changes: [
+    { type: 'nuevo', target: 'Rangos online', desc: 'Al terminar una partida multijugador ganas (+25) o pierdes (-15) puntos de rango. Rangos: Warrior, Elite, Master, Grandmaster, Epic, Legend, Mythic, Mythical Honor, Mythical Glory y Mythical Immortal.' },
+    { type: 'nuevo', target: 'Rango protegido', desc: 'Cada rango nuevo que alcanzas queda protegido: no puedes bajar de él durante la temporada. Solo cambian las divisiones dentro del rango.' },
+    { type: 'nuevo', target: 'Temporadas', desc: 'Cada temporada dura 3 meses. Al empezar una nueva, los puntos se reducen a la mitad y se recalcula tu protección.' },
+    { type: 'nuevo', target: 'Racha de victorias', desc: 'Desde la 3ª victoria seguida ganas hasta +10 puntos extra por partida.' },
+    { type: 'nuevo', target: 'Perfil y lobby', desc: 'Tu rango, tu progreso y el historial de temporadas aparecen en Mi perfil, y tu rango actual en el lobby del Multijugador.' }
+  ]
+},
+
+{
   version: 'v1.19',
   date: '06/12/26',
   summary: 'REVAMP de Retsu Unohana: sanadora ofensiva al estilo Bleach (Kaidō real para aliados + espadachina del Primer Kenpachi).',

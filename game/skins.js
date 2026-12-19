@@ -1254,6 +1254,18 @@
   const validSkins = () => SKIN_CATALOG.filter(baseOf);
   const skinsOf = charId => validSkins().filter(s => s.charId === charId);
 
+  /* Skins conseguidas / totales de cada rareza (las usa collector.js para el nivel de coleccionista) */
+  function collectionStats() {
+    const d = load(), by = {};
+    Object.keys(RARITY).forEach(k => { by[k] = { rarity: k, label: RARITY[k].label, color: RARITY[k].color, icon: RARITY[k].icon, have: 0, total: 0 }; });
+    validSkins().forEach(s => {
+      const r = by[s.rarity] || by.common;
+      r.total++;
+      if (d.owned[s.id]) r.have++;
+    });
+    return by;
+  }
+
   /* ---------------- datos guardados ---------------- */
   function load() {
     let d = {};
@@ -2156,7 +2168,7 @@
   window.SKINS = {
     selectedSkinId, skinImg,
     rollChest, describeBonus, addCoins, addArena, arena, arenaImg, coinImg, rates, buy, equip, open: openShop, grantSkin, grantSkinId, peekSkins,
-    coins: () => load().coins, catalog: SKIN_CATALOG, reload: () => { S = load(); applyAll(); }
+    coins: () => load().coins, catalog: SKIN_CATALOG, collectionStats, reload: () => { S = load(); applyAll(); }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
