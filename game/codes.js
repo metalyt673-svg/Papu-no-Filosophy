@@ -35,6 +35,7 @@ window.REDEEM_CODES = {
   'THX450MEMBERS':    { coins: 500, chests: 5 },
   'TABULARASA':       { tickets: 10 },
   'WELCOMESUMMONS':       { tickets: 999 },
+  'NEWBANNERS999':        { tickets: 999 },
 
   /* Cofres especiales */
   'COFREMONEDAS':     { special: { coin_box: 2 } },

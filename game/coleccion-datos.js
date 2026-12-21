@@ -35,7 +35,7 @@
   }
 
   // Varios banners temporales activos (14 días cada uno). Ajusta INICIO_* si quieres mover el calendario.
-  const INICIO_TEMPORAL = '2026-12-01T00:00:00';
+  const INICIO_TEMPORAL = '2026-12-19T00:00:00';
 
   // ── Presentación visual de los banners ──
   const IMG = 'banners/';
