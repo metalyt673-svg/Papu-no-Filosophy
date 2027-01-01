@@ -15326,6 +15326,69 @@ moves: [
     }
   ]
 },
+{
+  id: 'goku_black',
+  name: 'Goku Black',
+  img: 'personajes/goku_black.jpg',
+  classes: ['atacante'],
+  // Rol: DPS veloz SIN pasiva. Compensa con un kit más completo: rompe DEF, se potencia
+  // con crítico y cierra con robo de vida. Frágil (DEF baja) y con ritmo de setup.
+  hp: 118,
+  atk: 29,
+  def: 14,
+  spd: 23,
+
+  moves: [
+    {
+      id: 'blk1',
+      name: 'Guadaña de Ki',
+      power: 22,
+      acc: 0.97,
+      desc: 'Un tajo rápido con su guadaña de energía. Ataque básico muy fiable.',
+      baseCooldown: 0,
+      type: 'attack',
+      effect: null
+    },
+    {
+      id: 'blk2',
+      name: 'Tajo Carmesí',
+      power: 25,
+      acc: 0.95,
+      desc: 'Un corte de ki que desgarra la defensa rival: 60% de probabilidad de reducir su DEF en 4 durante 2 turnos.',
+      baseCooldown: 2,
+      type: 'attack',
+      effects: [
+        { type: 'debuff', stat: 'def', value: 4, duration: 2, prob: 0.6 }
+      ]
+    },
+    {
+      id: 'blk3',
+      name: 'Rosé: Ascensión Divina',
+      power: 0,
+      acc: 1.0,
+      desc: 'Adopta su forma Rosé: +8 ATK, +5 SPD y +15% de probabilidad de crítico durante 3 turnos.',
+      baseCooldown: 4,
+      type: 'support',
+      effects: [
+        { type: 'tempAtk', value: 8, duration: 3 },
+        { type: 'tempSpd', value: 5, duration: 3 },
+        { type: 'critChance', value: 15, duration: 3 }
+      ]
+    },
+    {
+      id: 'blk4',
+      name: 'ULTI: Guadaña del Juicio',
+      power: 35,
+      acc: 0.90,
+      desc: 'Un tajo divino de gran daño a un objetivo. Roba el 25% del daño infligido como vida. Mejor tras Rosé.',
+      baseCooldown: 6,
+      type: 'attack',
+      effects: [
+        { type: 'lifesteal', value: 25, duration: 1 }
+      ]
+    }
+  ]
+},
 
 
 ];
